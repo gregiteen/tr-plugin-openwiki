@@ -1,0 +1,14 @@
+{
+  "name": "tr-plugin-openwiki",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Multi-repo knowledge graph and documentation wiki engine for Total Recall",
+  "scripts": {
+    "test": "node --test test/*.test.mjs"
+  },
+  "devDependencies": {
+    "total-recall-brain": "^3.35.0"
+  },
+  "license": "MIT"
+}

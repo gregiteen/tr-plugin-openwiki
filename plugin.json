@@ -1,0 +1,152 @@
+{
+  "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
+  "id": "openwiki",
+  "name": "OpenWiki",
+  "version": "0.1.0",
+  "description": "Multi-repo knowledge graph and documentation wiki engine for Total Recall",
+  "license": "MIT",
+  "branding": {
+    "icon": "⚡",
+    "color": "#6366f1",
+    "badge": "OpenWiki"
+  },
+  "card_face": {
+    "skin": "winamp-classic",
+    "theme": "vibrant",
+    "headline": "OpenWiki Control Deck",
+    "quick_actions": [
+      {
+        "subcommand": "status",
+        "label": "STATUS",
+        "icon": "⚡"
+      },
+      {
+        "subcommand": "hubs",
+        "label": "HUBS",
+        "icon": "📚"
+      },
+      {
+        "subcommand": "ingest",
+        "label": "INGEST",
+        "icon": "📥"
+      },
+      {
+        "subcommand": "probe",
+        "label": "200 PROBE",
+        "icon": "🌐"
+      }
+    ],
+    "metrics": [
+      {
+        "label": "STATUS",
+        "value": "READY"
+      },
+      {
+        "label": "HUBS",
+        "value": "ACTIVE"
+      },
+      {
+        "label": "ARTICLES",
+        "value": "INDEXED"
+      },
+      {
+        "label": "PROBE",
+        "value": "200 OK"
+      }
+    ],
+    "touch_layout": "comfortable",
+    "interactive": true
+  },
+  "ssss_schemas": {
+    "categories": [
+      {
+        "name": "openwiki-hubs",
+        "description": "Multi-repo openwiki documentation and knowledge graph hubs",
+        "node_type": "memory"
+      },
+      {
+        "name": "openwiki-articles",
+        "description": "Ingested openwiki documentation pages and architecture summaries",
+        "node_type": "memory"
+      }
+    ]
+  },
+  "deploy": {
+    "targets": [
+      "ssss-app",
+      "nextjs",
+      "react",
+      "flask"
+    ],
+    "required_ssss_version": ">=0.9.3",
+    "access_grants": [
+      "ssss:vault:read",
+      "ssss:vault:write",
+      "ssss:events:append"
+    ]
+  },
+  "cli": {
+    "command": "openwiki",
+    "handler": "./cli.mjs",
+    "subcommands": [
+      {
+        "name": "status",
+        "description": "Show which OpenWiki subcommands are implemented"
+      },
+      {
+        "name": "hubs",
+        "description": "List indexed OpenWiki hubs and page counts"
+      },
+      {
+        "name": "ingest",
+        "description": "Ingest markdown documentation into the semantic knowledge graph"
+      },
+      {
+        "name": "probe",
+        "description": "Run HTTP 200 health verification probe"
+      }
+    ]
+  },
+  "ui": {
+    "design_tokens": "ui/DESIGN.md",
+    "elements": [
+      {
+        "id": "panel",
+        "kind": "panel",
+        "tag": "openwiki-panel",
+        "module": "ui/panel.js",
+        "description": "OpenWiki panel",
+        "events": [
+          "save-token"
+        ],
+        "tokens": [
+          "color-text",
+          "color-surface",
+          "color-border",
+          "spacing-md",
+          "radius-md"
+        ],
+        "optional_tokens": []
+      },
+      {
+        "id": "card",
+        "kind": "card",
+        "tag": "openwiki-card",
+        "module": "ui/card.js",
+        "description": "OpenWiki card face",
+        "events": [
+          "save-token",
+          "probe"
+        ],
+        "tokens": [
+          "color-text",
+          "color-surface",
+          "color-border",
+          "spacing-md",
+          "radius-md"
+        ],
+        "optional_tokens": []
+      }
+    ]
+  }
+}
