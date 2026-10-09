@@ -1,14 +1,17 @@
 {
   "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
   "id": "openwiki",
-  "name": "OpenWiki",
+  "name": "Brain Dump",
   "version": "0.1.0",
   "description": "Multi-repo knowledge graph and documentation wiki engine for Total Recall",
   "license": "MIT",
   "branding": {
-    "icon": "⚡",
-    "color": "#6366f1",
-    "badge": "OpenWiki"
+    "name": "Brain Dump",
+    "wordmark": "[BRAIN//DUMP]",
+    "color": "#3b82f6",
+    "background": "#0f172a",
+    "accent": "#facc15",
+    "badge": "Knowledge Graph"
   },
   "card_face": {
     "skin": "winamp-classic",
@@ -80,6 +83,7 @@
     ],
     "required_ssss_version": ">=0.9.3",
     "access_grants": [
+      "auth:session:verify",
       "ssss:vault:read",
       "ssss:vault:write",
       "ssss:events:append"
@@ -148,5 +152,13 @@
         "optional_tokens": []
       }
     ]
+  },
+  "auth": {
+    "plugin": "auth",
+    "methods": [
+      "passkey",
+      "google-oauth2"
+    ],
+    "session_verification": true
   }
 }

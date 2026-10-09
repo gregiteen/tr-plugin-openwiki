@@ -1,14 +1,18 @@
----
-colors:
-  text: "#20242a"
-  surface: "#ffffff"
-  border: "#dce2e8"
-spacing:
-  md: 12px
-rounded:
-  md: 8px
----
+# DESIGN.md — Brain Dump
 
-# Design tokens
+```yaml
+tokens:
+  brand-name: "Brain Dump"
+  wordmark: "[BRAIN//DUMP]"
+  color-primary: "#3b82f6"
+  color-background: "#0f172a"
+  color-accent: "#facc15"
+  badge: "Knowledge Graph"
+  font-mono: "'JetBrains Mono', 'Fira Code', monospace"
+  border-radius: "8px"
+```
 
-Replace these defaults with the host design tokens.
+## Brand & Typographic Wordmark
+- **Name**: Brain Dump
+- **Wordmark Logo**: `[BRAIN//DUMP]` (custom typographic badge, no generic icons)
+- **Palette**: Primary `#3b82f6`, Surface `#0f172a`, Accent `#facc15`.
