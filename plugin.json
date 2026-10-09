@@ -6,11 +6,11 @@
   "description": "Multi-repo knowledge graph and documentation wiki engine for Total Recall",
   "license": "MIT",
   "branding": {
-    "name": "Brain Dump",
-    "wordmark": "[BRAIN//DUMP]",
-    "color": "#3b82f6",
-    "background": "#0f172a",
-    "accent": "#facc15",
+    "name": "WikiGraph Engine",
+    "wordmark": "[WIKI//GRAPH]",
+    "color": "#2563eb",
+    "background": "#0b0f19",
+    "accent": "#9333ea",
     "badge": "Knowledge Graph"
   },
   "card_face": {
