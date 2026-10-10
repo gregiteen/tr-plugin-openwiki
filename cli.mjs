@@ -33,13 +33,13 @@ async function hubsCommand(args) {
   }
 }
 
+import { runOpenWikiIngest } from "./src/ingest.mjs";
+
 async function ingestCommand(args) {
-  const json = args.includes("--json");
-  const targetPath = args[0] || "openwiki";
-  const run = spawnSync(TR, ["ingest", "openwiki", targetPath, ...(json ? ["--json"] : [])], { encoding: "utf8" });
-  if (run.stdout) process.stdout.write(run.stdout);
-  if (run.stderr) process.stderr.write(run.stderr);
-  process.exitCode = run.status || 0;
+  const result = await runOpenWikiIngest(args);
+  if (!result.ok) {
+    process.exitCode = 1;
+  }
 }
 
 const IMPLEMENTED = {};
@@ -59,6 +59,22 @@ export async function run(argv = []) {
     else console.log(status.implemented.length
       ? `OpenWiki: implemented subcommands: ${status.implemented.join(", ")}`
       : `OpenWiki: scaffold only — no subcommands implemented yet.`);
+    return;
+  }
+
+  if (sub === "help" || sub === "--help" || sub === "-h") {
+    console.log(`
+  OpenWiki — Multi-repo knowledge graph and documentation wiki engine
+
+  Usage:
+    total-recall openwiki <subcommand> [options]
+
+  Subcommands:
+    status                    Show OpenWiki plugin status
+    probe [--json]            Check subsystem health
+    hubs [--json]             List indexed documentation hubs
+    ingest <path> [options]   Ingest Markdown files into knowledge graph
+`);
     return;
   }
 

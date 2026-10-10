@@ -1,17 +1,15 @@
 {
   "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
   "id": "openwiki",
-  "name": "Brain Dump",
+  "name": "OpenWiki",
   "version": "0.1.0",
-  "description": "Multi-repo knowledge graph and documentation wiki engine for Total Recall",
+  "description": "Multi-repo knowledge graph and documentation wiki engine for Total Recall.",
   "license": "MIT",
   "branding": {
-    "name": "WikiGraph Engine",
-    "wordmark": "[WIKI//GRAPH]",
-    "color": "#2563eb",
-    "background": "#0b0f19",
-    "accent": "#9333ea",
-    "badge": "Knowledge Graph"
+    "name": "OpenWiki",
+    "color": "#b45309",
+    "badge": "Knowledge Graph",
+    "font": "'Newsreader', serif"
   },
   "card_face": {
     "skin": "winamp-classic",
@@ -20,23 +18,19 @@
     "quick_actions": [
       {
         "subcommand": "status",
-        "label": "STATUS",
-        "icon": "⚡"
+        "label": "STATUS"
       },
       {
         "subcommand": "hubs",
-        "label": "HUBS",
-        "icon": "📚"
+        "label": "HUBS"
       },
       {
         "subcommand": "ingest",
-        "label": "INGEST",
-        "icon": "📥"
+        "label": "INGEST"
       },
       {
         "subcommand": "probe",
-        "label": "200 PROBE",
-        "icon": "🌐"
+        "label": "200 PROBE"
       }
     ],
     "metrics": [
@@ -135,21 +129,9 @@
       {
         "id": "card",
         "kind": "card",
-        "tag": "openwiki-card",
+        "tag": "tr-openwiki-card",
         "module": "ui/card.js",
-        "description": "OpenWiki card face",
-        "events": [
-          "save-token",
-          "probe"
-        ],
-        "tokens": [
-          "color-text",
-          "color-surface",
-          "color-border",
-          "spacing-md",
-          "radius-md"
-        ],
-        "optional_tokens": []
+        "description": "Knowledge Graph Card Face"
       }
     ]
   },
