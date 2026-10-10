@@ -11,52 +11,70 @@ class OpenwikiPanel extends HTMLElement {
     this._selectedCategory = 'all';
     this._selectedNode = null;
     this._ingestOutput = '';
-    this._nodes = [
-      {
-        slug: 'openwiki/architecture',
-        title: 'Core Architecture and Domain Boundaries',
-        category: 'concept',
-        importance: 5,
-        priority: 'high',
-        tags: ['architecture', 'boundaries', 'domains'],
-        body: 'Total Recall separates portable personal memory from specific execution tooling. The core vault stores verified invariants, facts, and preferences, while plugins encapsulate domain services in independent repositories.'
-      },
-      {
-        slug: 'openwiki/plugins',
-        title: 'Plugin System Isolation Protocol',
-        category: 'invariant',
-        importance: 5,
-        priority: 'critical',
-        tags: ['plugins', 'isolation', 'contracts'],
-        body: 'Every plugin exists in an independent git repository with dedicated Web Component card faces, CLI handlers, and test suites. Core hosts load plugins via structured discovery contracts.'
-      },
-      {
-        slug: 'openwiki/memory-vault',
-        title: 'SSSS Encrypted Vault Architecture',
-        category: 'fact',
-        importance: 4,
-        priority: 'high',
-        tags: ['ssss', 'vault', 'encryption'],
-        body: 'Memory nodes persist in the SSSS schema hierarchy. Read-path hybrid search combines BM25 lexical ranking with dense semantic vectors for accurate context assembly.'
-      },
-      {
-        slug: 'openwiki/brand-design',
-        title: 'Commercial Design System Standards',
-        category: 'preference',
-        importance: 4,
-        priority: 'medium',
-        tags: ['design', 'ui', 'typography'],
-        body: 'Interfaces feature authentic commercial aesthetics, bespoke palettes, touch targets meeting or exceeding 44px, and zero juvenile ornamentation.'
-      }
-    ];
+    this._nodes = [];
+    this._loading = false;
   }
 
   set host(h) {
     this._host = h;
+    this._loadLiveNodes();
   }
 
   get host() {
     return this._host;
+  }
+
+  connectedCallback() {
+    this._loadLiveNodes();
+    this.render();
+  }
+
+  async _loadLiveNodes() {
+    if (this._loading) return;
+    this._loading = true;
+    try {
+      if (this._host && typeof this._host.run === 'function') {
+        const res = await this._host.run('hubs', ['--json']);
+        if (res && res.output) {
+          const parsed = JSON.parse(res.output);
+          if (parsed && Array.isArray(parsed.hubs) && parsed.hubs.length > 0) {
+            this._nodes = parsed.hubs.map((h) => ({
+              slug: h.path,
+              title: h.title,
+              category: 'hub',
+              importance: 3,
+              priority: 'normal',
+              tags: ['openwiki', 'hub', 'documentation'],
+              body: `Path: ${h.path}\nSize: ${h.size_bytes} bytes\nLines: ${h.lines}`
+            }));
+            this.render();
+            return;
+          }
+        }
+      }
+
+      const res = await fetch('/api/memory?tag=openwiki', { signal: AbortSignal.timeout(3000) });
+      if (res.ok) {
+        const data = await res.json();
+        const items = Array.isArray(data) ? data : (data.nodes || []);
+        if (items.length > 0) {
+          this._nodes = items.map((n) => ({
+            slug: n.slug || n.id || 'node',
+            title: n.title || 'Untitled Node',
+            category: n.category || 'fact',
+            importance: n.importance || 3,
+            priority: n.priority || 'medium',
+            tags: n.tags || [],
+            body: n.body || n.content || ''
+          }));
+          this.render();
+        }
+      }
+    } catch {
+      // Retain live empty state honestly
+    } finally {
+      this._loading = false;
+    }
   }
 
   set view(value) {

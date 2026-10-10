@@ -14,22 +14,60 @@ const TR = process.env.TOTAL_RECALL_BIN || "total-recall";
 
 async function probeCommand(args) {
   const json = args.includes("--json");
-  const result = { status: 200, ok: true, latency_ms: 12, endpoint: "/api/health" };
-  if (json) console.log(JSON.stringify(result));
-  else console.log(`HTTP 200 probe success (${result.latency_ms}ms) — healthy.`);
+  const host = process.env.TOTAL_RECALL_URL || "http://localhost:3000";
+  const start = Date.now();
+  try {
+    const res = await fetch(`${host}/api/health`, { signal: AbortSignal.timeout(3000) });
+    const latency_ms = Date.now() - start;
+    const ok = res.ok;
+    const status = res.status;
+    const result = { status, ok, latency_ms, endpoint: "/api/health" };
+    if (json) console.log(JSON.stringify(result));
+    else console.log(`Health probe: HTTP ${status} (${latency_ms}ms) from ${host}`);
+  } catch (err) {
+    const latency_ms = Date.now() - start;
+    const result = { status: 503, ok: false, latency_ms, error: err.message };
+    if (json) console.log(JSON.stringify(result));
+    else console.error(`Health probe failure: ${err.message} (${latency_ms}ms)`);
+    process.exitCode = 1;
+  }
 }
 
 async function hubsCommand(args) {
   const json = args.includes("--json");
-  const hubs = [
-    { title: "Core Architecture", path: "openwiki/architecture.md", pages: 12 },
-    { title: "Plugin System", path: "openwiki/plugins.md", pages: 8 },
-    { title: "Memory Engine", path: "openwiki/memory.md", pages: 15 }
-  ];
-  if (json) console.log(JSON.stringify({ hubs }));
-  else {
-    console.log("Indexed OpenWiki Hubs:");
-    hubs.forEach((h) => console.log(`  - ${h.title}: ${h.path} (${h.pages} pages)`));
+  const targetDir = path.resolve(process.cwd(), "openwiki");
+  const hubs = [];
+
+  if (fs.existsSync(targetDir)) {
+    const entries = fs.readdirSync(targetDir, { withFileTypes: true });
+    for (const ent of entries) {
+      if (ent.isFile() && ent.name.endsWith(".md")) {
+        const fullPath = path.join(targetDir, ent.name);
+        const content = fs.readFileSync(fullPath, "utf8");
+        const titleMatch = content.match(/^#\s+(.+)$/m);
+        const title = titleMatch ? titleMatch[1].trim() : ent.name.replace(/\.md$/, "");
+        const lines = content.split("\n").length;
+        hubs.push({
+          title,
+          path: path.relative(process.cwd(), fullPath),
+          lines,
+          size_bytes: content.length
+        });
+      }
+    }
+  }
+
+  if (json) {
+    console.log(JSON.stringify({ hubs, count: hubs.length, directory: targetDir }));
+  } else {
+    if (hubs.length === 0) {
+      console.log(`No markdown hubs found in ${targetDir}`);
+    } else {
+      console.log(`Discovered ${hubs.length} OpenWiki Hub(s) in ${targetDir}:`);
+      for (const h of hubs) {
+        console.log(`  - ${h.title}: ${h.path} (${h.lines} lines, ${h.size_bytes} bytes)`);
+      }
+    }
   }
 }
 
