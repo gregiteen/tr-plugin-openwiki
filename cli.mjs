@@ -14,14 +14,14 @@ const TR = process.env.TOTAL_RECALL_BIN || "total-recall";
 
 async function probeCommand(args) {
   const json = args.includes("--json");
-  const host = process.env.TOTAL_RECALL_URL || "http://localhost:3000";
+  const host = process.env.TOTAL_RECALL_URL || "http://127.0.0.1:3000";
   const start = Date.now();
   try {
-    const res = await fetch(`${host}/api/health`, { signal: AbortSignal.timeout(3000) });
+    const res = await fetch(`${host}/health`, { signal: AbortSignal.timeout(3000) });
     const latency_ms = Date.now() - start;
     const ok = res.ok;
     const status = res.status;
-    const result = { status, ok, latency_ms, endpoint: "/api/health" };
+    const result = { status, ok, latency_ms, endpoint: "/health" };
     if (json) console.log(JSON.stringify(result));
     else console.log(`Health probe: HTTP ${status} (${latency_ms}ms) from ${host}`);
   } catch (err) {

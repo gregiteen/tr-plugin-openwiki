@@ -9,7 +9,7 @@
     "name": "OpenWiki",
     "color": "#b45309",
     "badge": "Knowledge Graph",
-    "font": "'Newsreader', serif"
+    "font": "newsreader"
   },
   "card_face": {
     "skin": "winamp-classic",
@@ -31,24 +31,6 @@
       {
         "subcommand": "probe",
         "label": "200 PROBE"
-      }
-    ],
-    "metrics": [
-      {
-        "label": "STATUS",
-        "value": "READY"
-      },
-      {
-        "label": "HUBS",
-        "value": "ACTIVE"
-      },
-      {
-        "label": "ARTICLES",
-        "value": "INDEXED"
-      },
-      {
-        "label": "PROBE",
-        "value": "200 OK"
       }
     ],
     "touch_layout": "comfortable",
@@ -89,19 +71,24 @@
     "subcommands": [
       {
         "name": "status",
-        "description": "Show which OpenWiki subcommands are implemented"
+        "description": "Show which OpenWiki subcommands are implemented",
+        "effect": "read"
       },
       {
         "name": "hubs",
-        "description": "List indexed OpenWiki hubs and page counts"
+        "description": "List indexed OpenWiki hubs and page counts",
+        "effect": "read"
       },
       {
         "name": "ingest",
-        "description": "Ingest markdown documentation into the semantic knowledge graph"
+        "description": "Ingest markdown documentation into the semantic knowledge graph",
+        "timeout_ms": 600000,
+        "effect": "write"
       },
       {
         "name": "probe",
-        "description": "Run HTTP 200 health verification probe"
+        "description": "Run HTTP 200 health verification probe",
+        "effect": "read"
       }
     ]
   },
@@ -142,5 +129,9 @@
       "google-oauth2"
     ],
     "session_verification": true
+  },
+  "status": {
+    "command": "status",
+    "refresh_seconds": 300
   }
 }
