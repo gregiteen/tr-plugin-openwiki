@@ -9,7 +9,7 @@
   },
   "dependencies": {},
   "devDependencies": {
-    "total-recall-brain": "3.40.1"
+    "total-recall-brain": "3.40.3"
   },
   "license": "MIT"
 }

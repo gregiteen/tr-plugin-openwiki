@@ -12,8 +12,6 @@
     "font": "newsreader"
   },
   "card_face": {
-    "skin": "winamp-classic",
-    "theme": "vibrant",
     "headline": "OpenWiki Control Deck",
     "quick_actions": [
       {
