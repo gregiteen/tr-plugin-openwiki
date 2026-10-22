@@ -454,5 +454,5 @@ if (!customElements.get('tr-openwiki-card')) {
   customElements.define('tr-openwiki-card', OpenWikiCard);
 }
 if (!customElements.get('openwiki-card')) {
-  customElements.define('openwiki-card', OpenWikiCard);
+  customElements.define('openwiki-card', class extends OpenWikiCard {});
 }
