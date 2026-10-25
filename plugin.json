@@ -2,7 +2,7 @@
   "$schema": "https://github.com/gregiteen/total-recall/blob/main/metadata.plugin.schema.json",
   "id": "openwiki",
   "name": "OpenWiki",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Multi-repo knowledge graph and documentation wiki engine for Total Recall.",
   "license": "MIT",
   "branding": {
@@ -89,10 +89,31 @@
         "effect": "write",
         "output": "json",
         "args": [
-          { "name": "brain", "flag": "--brain", "label": "Brain directory", "type": "string", "required": true },
-          { "name": "projectRoot", "flag": "--project-root", "label": "Project root", "type": "string" },
-          { "name": "dryRun", "flag": "--dry-run", "label": "Preview without writing", "type": "boolean" },
-          { "name": "json", "flag": "--json", "label": "JSON output", "type": "boolean" }
+          {
+            "name": "brain",
+            "flag": "--brain",
+            "label": "Brain directory",
+            "type": "string",
+            "required": true
+          },
+          {
+            "name": "projectRoot",
+            "flag": "--project-root",
+            "label": "Project root",
+            "type": "string"
+          },
+          {
+            "name": "dryRun",
+            "flag": "--dry-run",
+            "label": "Preview without writing",
+            "type": "boolean"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "label": "JSON output",
+            "type": "boolean"
+          }
         ]
       },
       {
