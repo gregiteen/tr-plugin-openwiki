@@ -6,11 +6,9 @@
 // Scaffold: report honestly what exists. Add each real subcommand to
 // IMPLEMENTED and to plugin.json "cli.subcommands" as it is built.
 
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
-
-const TR = process.env.TOTAL_RECALL_BIN || "total-recall";
+import { runBootstrapCommand } from './src/bootstrap.mjs';
 
 async function probeCommand(args) {
   const json = args.includes("--json");
@@ -24,6 +22,7 @@ async function probeCommand(args) {
     const result = { status, ok, latency_ms, endpoint: "/health" };
     if (json) console.log(JSON.stringify(result));
     else console.log(`Health probe: HTTP ${status} (${latency_ms}ms) from ${host}`);
+    if (!ok) process.exitCode = 1;
   } catch (err) {
     const latency_ms = Date.now() - start;
     const result = { status: 503, ok: false, latency_ms, error: err.message };
@@ -84,6 +83,7 @@ const IMPLEMENTED = {};
 IMPLEMENTED.probe = probeCommand;
 IMPLEMENTED.hubs = hubsCommand;
 IMPLEMENTED.ingest = ingestCommand;
+IMPLEMENTED.bootstrap = runBootstrapCommand;
 
 
 export async function run(argv = []) {
@@ -112,12 +112,15 @@ export async function run(argv = []) {
     probe [--json]            Check subsystem health
     hubs [--json]             List indexed documentation hubs
     ingest <path> [options]   Ingest Markdown files into knowledge graph
+    bootstrap --brain <path> [--project-root <path>] [--dry-run] [--json]
+                              Create missing plugin-owned documentation pages
 `);
     return;
   }
 
-  if (IMPLEMENTED[sub]) return IMPLEMENTED[sub](args.slice(1));
+  if (Object.hasOwn(IMPLEMENTED, sub)) return IMPLEMENTED[sub](args.slice(1));
 
+  if (json) console.log(JSON.stringify({ ok: false, error: `OpenWiki operation is not implemented: ${sub}` }));
   console.error(`OpenWiki: "${sub}" is not implemented.`);
   process.exitCode = 2;
 }

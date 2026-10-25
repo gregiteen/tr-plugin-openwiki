@@ -84,6 +84,18 @@
         "effect": "write"
       },
       {
+        "name": "bootstrap",
+        "description": "Create missing OpenWiki documentation pages in explicit brain and project directories",
+        "effect": "write",
+        "output": "json",
+        "args": [
+          { "name": "brain", "flag": "--brain", "label": "Brain directory", "type": "string", "required": true },
+          { "name": "projectRoot", "flag": "--project-root", "label": "Project root", "type": "string" },
+          { "name": "dryRun", "flag": "--dry-run", "label": "Preview without writing", "type": "boolean" },
+          { "name": "json", "flag": "--json", "label": "JSON output", "type": "boolean" }
+        ]
+      },
+      {
         "name": "probe",
         "description": "Run HTTP 200 health verification probe",
         "effect": "read"
