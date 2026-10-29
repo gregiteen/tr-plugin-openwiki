@@ -83,12 +83,15 @@ async function refreshCommand(args) {
       process.exitCode = 1;
       return;
     }
-    // The plugin runner kills a command at 600000 ms, so a regeneration must fit
-    // inside that or it is cut off mid-generation. Bound each project's run to
-    // the remaining budget and stop starting new ones rather than being killed
-    // with work half-done; what did not fit stays 'due' for the next call.
+    // The plugin runner SIGKILLs the whole command at 600000 ms. Bounding only
+    // each project is not enough: one long regeneration consumes the entire
+    // budget and the process dies before it can report, so nothing is written
+    // and the caller sees a bare failure with no record of what happened.
+    // Reserve time for the report so the command always returns with what it
+    // did and what is still due.
     const RUNNER_BUDGET_MS = 600000;
-    const deadline = Date.now() + RUNNER_BUDGET_MS - 20000;
+    const REPORT_RESERVE_MS = 45000;
+    const deadline = Date.now() + RUNNER_BUDGET_MS - REPORT_RESERVE_MS;
     let skippedForBudget = 0;
     for (const entry of due) {
       const remaining = deadline - Date.now();
@@ -96,10 +99,10 @@ async function refreshCommand(args) {
       const result = refreshProject({ name: entry.name, root: entry.root }, { key, timeoutMs: remaining });
       const index = reports.findIndex((r) => r.root === entry.root);
       reports[index] = { ...reports[index], ...result, credential: from };
-      if (result.action === 'refreshed' && Date.now() > deadline) break;
+      if (Date.now() >= deadline) { skippedForBudget += 1; }
     }
     if (skippedForBudget > 0) {
-      payloadBudgetNote = `${skippedForBudget} project(s) left due: they did not fit this call's 600 s runner budget; run again to continue.`;
+      payloadBudgetNote = `${skippedForBudget} project(s) left due: one regeneration can consume this command's 600 s runner budget; run again to continue.`;
     }
   }
 
