@@ -73,6 +73,7 @@ async function refreshCommand(args) {
   }
 
   const due = reports.filter((r) => r.action === 'due');
+  let payloadBudgetNote = null;
   if (apply && due.length) {
     const { key, from } = resolveKey();
     if (!key) {
@@ -82,10 +83,23 @@ async function refreshCommand(args) {
       process.exitCode = 1;
       return;
     }
+    // The plugin runner kills a command at 600000 ms, so a regeneration must fit
+    // inside that or it is cut off mid-generation. Bound each project's run to
+    // the remaining budget and stop starting new ones rather than being killed
+    // with work half-done; what did not fit stays 'due' for the next call.
+    const RUNNER_BUDGET_MS = 600000;
+    const deadline = Date.now() + RUNNER_BUDGET_MS - 20000;
+    let skippedForBudget = 0;
     for (const entry of due) {
-      const result = refreshProject({ name: entry.name, root: entry.root }, { key });
+      const remaining = deadline - Date.now();
+      if (remaining < 60000) { skippedForBudget += 1; continue; }
+      const result = refreshProject({ name: entry.name, root: entry.root }, { key, timeoutMs: remaining });
       const index = reports.findIndex((r) => r.root === entry.root);
       reports[index] = { ...reports[index], ...result, credential: from };
+      if (result.action === 'refreshed' && Date.now() > deadline) break;
+    }
+    if (skippedForBudget > 0) {
+      payloadBudgetNote = `${skippedForBudget} project(s) left due: they did not fit this call's 600 s runner budget; run again to continue.`;
     }
   }
 
@@ -94,6 +108,7 @@ async function refreshCommand(args) {
     ok: failed.length === 0,
     applied: apply,
     retention: describeRetention(),
+    note: payloadBudgetNote,
     counts: {
       registered: projects.length,
       withPages: reports.filter((r) => r.action !== 'skipped').length,
@@ -112,6 +127,7 @@ async function refreshCommand(args) {
       const age = r.generatedAt ? `generated ${r.generatedAt.slice(0, 10)}` : 'never generated';
       console.log(`  ${r.action.padEnd(9)} ${r.name.padEnd(28)} ${age}${Number.isFinite(r.commitsSince) ? `, ${r.commitsSince} commits since` : ''}${r.reason ? ` — ${r.reason}` : ''}`);
     }
+    if (payloadBudgetNote) console.log(payloadBudgetNote);
     if (!apply && due.length) console.log('Re-run with --apply to regenerate. Pages are a projection; vault content is never touched.');
   }
   if (failed.length) process.exitCode = 1;
