@@ -120,6 +120,12 @@
         "name": "probe",
         "description": "Run HTTP 200 health verification probe",
         "effect": "read"
+      },
+      {
+        "name": "refresh",
+        "description": "Report which registered projects' generated OpenWiki pages are stale; --apply regenerates them (openwiki/ only)",
+        "timeout_ms": 600000,
+        "effect": "write"
       }
     ]
   },

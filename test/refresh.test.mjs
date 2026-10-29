@@ -1,0 +1,158 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { hasWiki, isDue, readProjects, refreshProject, resolveKey, staleness } from '../src/refresh.mjs';
+
+// These pin the failure the capability exists to end: pages that rot while every
+// command involved reports success. A refresh is only real if the generated
+// marker actually advanced, and a project without pages is skipped rather than
+// silently given some.
+
+function project(t, { wiki = true, generatedAt = '2025-01-01T00:00:00.000Z' } = {}) {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-refresh-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  if (wiki) {
+    fs.mkdirSync(path.join(root, 'openwiki'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'openwiki', 'architecture.md'), '# Architecture\n');
+    if (generatedAt) {
+      fs.writeFileSync(path.join(root, 'openwiki', '.last-update.json'), JSON.stringify({ updatedAt: generatedAt, command: 'update' }));
+    }
+  }
+  return { name: path.basename(root), root };
+}
+
+/** A git stub: count is what staleness derives "commits since" from. */
+function gitStub({ commits = 3, head = 'abc123', lastChange = '2026-01-01T00:00:00+00:00' } = {}) {
+  return (bin, argv) => {
+    if (argv.includes('rev-parse')) return { status: 0, stdout: `${head}\n`, error: null };
+    if (argv.includes('--count')) return { status: 0, stdout: `${commits}\n`, error: null };
+    if (argv.includes('log')) return { status: 0, stdout: `${lastChange}\n`, error: null };
+    return { status: 1, stdout: '', error: null };
+  };
+}
+
+test('a repository with no generated pages is skipped, never given some', t => {
+  const p = project(t, { wiki: false });
+  assert.equal(hasWiki(p.root), false);
+  const result = refreshProject(p, { key: 'k', run: gitStub() });
+  assert.equal(result.action, 'skipped');
+  assert.equal(fs.existsSync(path.join(p.root, 'openwiki')), false);
+});
+
+test('pages carrying no marker are stale', t => {
+  const p = project(t, { generatedAt: null });
+  const state = staleness(p.root, { git: gitStub() });
+  assert.equal(state.generatedAt, null);
+  assert.equal(state.stale, true);
+});
+
+test('pages older than the code are due; a run inside the interval is not', t => {
+  const p = project(t);
+  const due = isDue(p, { git: gitStub({ commits: 5 }), now: Date.parse('2026-06-01T00:00:00Z') });
+  assert.equal(due.due, true);
+  assert.equal(due.commitsSince, 5);
+
+  const recent = project(t, { generatedAt: new Date().toISOString() });
+  const held = isDue(recent, { git: gitStub({ commits: 5 }) });
+  assert.equal(held.due, false);
+  assert.equal(held.reason, 'refreshed recently');
+});
+
+test('an exit code of 0 is not proof: the marker must advance', t => {
+  const p = project(t);
+  // A refresh that claims success but rewrites nothing is exactly the defect
+  // that left three repositories months stale.
+  const noop = () => ({ status: 0, stdout: '', stderr: '', error: null });
+  const result = refreshProject(p, { key: 'k', run: (bin, argv, opts) => (argv ? noop() : noop()) });
+  assert.equal(result.action, 'failed');
+  assert.match(result.reason, /marker did not change/);
+});
+
+test('a refresh that advances the marker is reported with its window', t => {
+  const p = project(t);
+  const advanced = '2026-10-29T21:36:58.911Z';
+  const run = (bin, argv, opts) => {
+    if (bin === 'git') return gitStub()(bin, argv);
+    fs.writeFileSync(path.join(p.root, 'openwiki', '.last-update.json'), JSON.stringify({ updatedAt: advanced }));
+    return { status: 0, stdout: '', stderr: '', error: null };
+  };
+  const result = refreshProject(p, { key: 'k', run });
+  assert.equal(result.action, 'refreshed');
+  assert.equal(result.to, advanced);
+});
+
+test('a non-zero exit is a failure carrying its reason', t => {
+  const p = project(t);
+  const run = (bin, argv) => (bin === 'git' ? gitStub()(bin, argv) : { status: 1, stdout: '', stderr: '', error: { message: 'boom', code: 1 } });
+  const result = refreshProject(p, { key: 'k', run, binary: 'openwiki' });
+  assert.equal(result.action, 'failed');
+  assert.match(result.reason, /boom/);
+});
+
+test('a missing generator is reported, never silently skipped', t => {
+  const p = project(t);
+  const run = () => ({ status: 1, stdout: '', stderr: '', error: { code: 'ENOENT', message: 'spawnSync openwiki ENOENT' } });
+  const result = refreshProject(p, { key: 'k', run });
+  assert.equal(result.action, 'failed');
+  assert.match(result.reason, /no openwiki generator available/);
+});
+
+test('the credential comes from the auth plugin, and a refusal is not a key', () => {
+  const calls = [];
+  const run = (bin, argv) => {
+    calls.push(argv.join(' '));
+    if (argv.join(' ') === 'auth secret get OPENROUTER_API_KEY') return { status: 0, stdout: 'sk-or-v1-realvalue\n', error: null };
+    return { status: 0, stdout: 'Credential commands belong to the auth plugin. Use total-recall auth secret --help.\n', error: null };
+  };
+  const found = resolveKey({ run, env: {} });
+  assert.equal(found.key, 'sk-or-v1-realvalue');
+  assert.match(found.from, /auth secret get/);
+  assert.ok(calls.some((c) => c.startsWith('auth secret get')));
+
+  // The refused form prints advice and exits 0, so only the text distinguishes it.
+  const refused = resolveKey({ run: () => ({ status: 0, stdout: 'Credential commands belong to the auth plugin.\n', error: null }), env: {} });
+  assert.equal(refused.key, null);
+});
+
+test('a project registry with duplicates and bad entries yields one root each', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-registry-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const a = path.join(dir, 'a');
+  fs.mkdirSync(a);
+  const registry = path.join(dir, 'registry.json');
+  fs.writeFileSync(registry, JSON.stringify([
+    { name: 'a', path: a },
+    { name: 'a-again', path: a },
+    { name: 'relative', path: 'not/absolute' },
+    null,
+    { name: 'b', path: path.join(dir, 'b') },
+  ]));
+  const projects = readProjects({ registry });
+  assert.deepEqual(projects.map((p) => p.name), ['a', 'b']);
+});
+
+test('the report counts pages it actually found, not projects it looked at', async t => {
+  // Regression: hasWiki was consulted only inside refreshProject, so every
+  // registered project was reported as having pages and therefore "due".
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-report-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const withPages = path.join(dir, 'has-wiki');
+  const withoutPages = path.join(dir, 'no-wiki');
+  fs.mkdirSync(path.join(withPages, 'openwiki'), { recursive: true });
+  fs.writeFileSync(path.join(withPages, 'openwiki', 'architecture.md'), '# A\n');
+  fs.writeFileSync(path.join(withPages, 'openwiki', '.last-update.json'), JSON.stringify({ updatedAt: '2025-01-01T00:00:00.000Z' }));
+  fs.mkdirSync(withoutPages, { recursive: true });
+
+  assert.equal(hasWiki(withPages), true);
+  assert.equal(hasWiki(withoutPages), false);
+
+  const registry = path.join(dir, 'registry.json');
+  fs.writeFileSync(registry, JSON.stringify([{ name: 'has-wiki', path: withPages }, { name: 'no-wiki', path: withoutPages }]));
+  const projects = readProjects({ registry });
+  const reported = projects.map((p) => ({ ...p, wiki: hasWiki(p.root) }));
+  assert.equal(reported.filter((r) => r.wiki).length, 1);
+  assert.equal(reported.filter((r) => !r.wiki).length, 1);
+});

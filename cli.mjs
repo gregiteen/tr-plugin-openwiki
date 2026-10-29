@@ -9,6 +9,113 @@
 import fs from "node:fs";
 import path from "node:path";
 import { runBootstrapCommand } from './src/bootstrap.mjs';
+import { describeRetention, hasWiki, isDue, readProjects, refreshProject, resolveKey, staleness } from './src/refresh.mjs';
+
+/**
+ * Regenerate the generated pages of every registered project that carries them.
+ *
+ * Fleet-wide by design: the plugin ships from the shared brain, so one
+ * implementation covers every repository and every node that resolves it.
+ * Defaults to a report; --apply performs the refreshes, because regenerating a
+ * repository's documentation is a write to that repository.
+ */
+async function refreshCommand(args) {
+  const json = args.includes('--json');
+  const apply = args.includes('--apply');
+  const force = args.includes('--force');
+  // Accept both `--repo <name>` and `--repo=<name>`. Only the `=` form was
+  // parsed, so the documented space form matched nothing and the command ran
+  // against every project instead of the one asked for.
+  const repoIndex = args.indexOf('--repo');
+  const onlyArg = args.find((a) => a.startsWith('--repo='));
+  const only = onlyArg
+    ? onlyArg.slice('--repo='.length)
+    : (repoIndex >= 0 && args[repoIndex + 1] && !args[repoIndex + 1].startsWith('--') ? args[repoIndex + 1] : null);
+
+  let projects;
+  try {
+    projects = readProjects();
+  } catch (err) {
+    if (json) console.log(JSON.stringify({ ok: false, error: err.message }));
+    else console.error(`OpenWiki refresh: ${err.message}`);
+    process.exitCode = 2;
+    return;
+  }
+  if (only) projects = projects.filter((p) => p.name === only || p.root === only);
+  if (!projects.length) {
+    if (json) console.log(JSON.stringify({ ok: false, error: only ? `No registered project matches ${only}` : 'No registered projects' }));
+    else console.error(`OpenWiki refresh: ${only ? `no registered project matches ${only}` : 'no registered projects'}`);
+    process.exitCode = 2;
+    return;
+  }
+
+  const reports = [];
+  for (const project of projects) {
+    // A repository with no generated pages has nothing to refresh, and must not
+    // be given any: the report counts pages it found, never projects it looked
+    // at, so "never generated" here means the directory is genuinely absent.
+    if (!hasWiki(project.root)) {
+      reports.push({ ...project, action: 'skipped', reason: 'no generated openwiki/ pages' });
+      continue;
+    }
+    let state;
+    try {
+      state = force ? { due: true, ...staleness(project.root) } : isDue(project);
+    } catch (err) {
+      reports.push({ ...project, action: 'skipped', reason: err.message });
+      continue;
+    }
+    if (!state.due) {
+      reports.push({ ...project, action: 'current', generatedAt: state.generatedAt, commitsSince: state.commitsSince });
+      continue;
+    }
+    reports.push({ ...project, action: 'due', generatedAt: state.generatedAt, commitsSince: state.commitsSince });
+  }
+
+  const due = reports.filter((r) => r.action === 'due');
+  if (apply && due.length) {
+    const { key, from } = resolveKey();
+    if (!key) {
+      const error = 'no model credential from the auth store (tried auth secret get and secret get)';
+      if (json) console.log(JSON.stringify({ ok: false, error, reports }));
+      else console.error(`OpenWiki refresh: ${error}`);
+      process.exitCode = 1;
+      return;
+    }
+    for (const entry of due) {
+      const result = refreshProject({ name: entry.name, root: entry.root }, { key });
+      const index = reports.findIndex((r) => r.root === entry.root);
+      reports[index] = { ...reports[index], ...result, credential: from };
+    }
+  }
+
+  const failed = reports.filter((r) => r.action === 'failed');
+  const payload = {
+    ok: failed.length === 0,
+    applied: apply,
+    retention: describeRetention(),
+    counts: {
+      registered: projects.length,
+      withPages: reports.filter((r) => r.action !== 'skipped').length,
+      due: due.length,
+      refreshed: reports.filter((r) => r.action === 'refreshed').length,
+      failed: failed.length,
+      current: reports.filter((r) => r.action === 'current').length,
+    },
+    reports,
+  };
+  if (json) console.log(JSON.stringify(payload, null, 2));
+  else {
+    console.log(`OpenWiki refresh (${apply ? 'apply' : 'report'}): ${payload.counts.registered} registered, ${payload.counts.withPages} with pages, ${payload.counts.due} due`);
+    for (const r of reports) {
+      if (r.action === 'current') continue;
+      const age = r.generatedAt ? `generated ${r.generatedAt.slice(0, 10)}` : 'never generated';
+      console.log(`  ${r.action.padEnd(9)} ${r.name.padEnd(28)} ${age}${Number.isFinite(r.commitsSince) ? `, ${r.commitsSince} commits since` : ''}${r.reason ? ` — ${r.reason}` : ''}`);
+    }
+    if (!apply && due.length) console.log('Re-run with --apply to regenerate. Pages are a projection; vault content is never touched.');
+  }
+  if (failed.length) process.exitCode = 1;
+}
 
 async function probeCommand(args) {
   const json = args.includes("--json");
@@ -84,6 +191,7 @@ IMPLEMENTED.probe = probeCommand;
 IMPLEMENTED.hubs = hubsCommand;
 IMPLEMENTED.ingest = ingestCommand;
 IMPLEMENTED.bootstrap = runBootstrapCommand;
+IMPLEMENTED.refresh = refreshCommand;
 
 
 export async function run(argv = []) {
@@ -114,6 +222,9 @@ export async function run(argv = []) {
     ingest <path> [options]   Ingest Markdown files into knowledge graph
     bootstrap --brain <path> [--project-root <path>] [--dry-run] [--json]
                               Create missing plugin-owned documentation pages
+    refresh [--repo <name>] [--apply] [--force] [--json]
+                              Report which registered projects' generated pages are stale;
+                              --apply regenerates stale pages (writes openwiki/ only)
 `);
     return;
   }
