@@ -85,10 +85,25 @@ export function staleness(root, { git = spawnSync } = {}) {
   if (!headRun.error && headRun.status === 0) head = String(headRun.stdout || '').trim();
 
   let generatedAt = null;
+  let generatedStatus = null;
   try {
     const parsed = JSON.parse(fs.readFileSync(marker, 'utf8'));
     generatedAt = typeof parsed.updatedAt === 'string' ? parsed.updatedAt : null;
+    generatedStatus = typeof parsed.status === 'string' ? parsed.status : null;
   } catch { /* no marker: never generated, or unreadable */ }
+
+  // The page contents, so a refresh can be judged on what it actually rewrote.
+  // openwiki writes its marker when generation begins, so the marker alone
+  // cannot tell a completed refresh from one killed moments later.
+  let files = null;
+  try {
+    const dir = path.join(root, 'openwiki');
+    files = {};
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      if (!entry.isFile() || !entry.name.endsWith('.md')) continue;
+      files[entry.name] = fs.readFileSync(path.join(dir, entry.name), 'utf8');
+    }
+  } catch { files = null; }
 
   const log = git('git', ['-C', root, 'log', '-1', '--format=%cI', '--', '.', ':!openwiki'], { encoding: 'utf8' });
   const lastCodeChange = !log.error && log.status === 0 ? String(log.stdout || '').trim() || null : null;
@@ -99,7 +114,7 @@ export function staleness(root, { git = spawnSync } = {}) {
     if (!count.error && count.status === 0) commitsSince = Number(String(count.stdout || '').trim());
   }
   const stale = generatedAt === null || (Number.isFinite(commitsSince) && commitsSince > 0);
-  return { root, head, generatedAt, lastCodeChange, commitsSince, stale };
+  return { root, head, generatedAt, generatedStatus, files, lastCodeChange, commitsSince, stale };
 }
 
 /**
@@ -174,6 +189,32 @@ export function resolveGenerator({ run = spawnSync, env = process.env, home = os
   return { command: null, args: [], via: null };
 }
 
+/**
+ * Which pages did the run actually rewrite?
+ *
+ * Byte comparison against the previous content is the only honest measure: the
+ * marker advances when generation BEGINS, so it cannot distinguish a completed
+ * refresh from one killed seconds later.
+ */
+export function pagesWritten(before, after) {
+  if (!before.files || !after.files) return 0;
+  let n = 0;
+  for (const [name, content] of Object.entries(after.files)) {
+    if (before.files[name] !== content) n += 1;
+  }
+  return n;
+}
+
+/** Is a generation run still in progress, per its own run state? */
+export function stillGenerating(root) {
+  try {
+    const run = JSON.parse(fs.readFileSync(path.join(root, 'openwiki', '.run.json'), 'utf8'));
+    return typeof run.phase === 'string' && run.phase !== 'complete' && run.phase !== 'idle';
+  } catch {
+    return false;
+  }
+}
+
 export function refreshProject(project, {
   key, binary = null, binaryArgs = [], timeoutMs = 30 * 60 * 1000, run = spawnSync, now = Date.now(),
 } = {}) {
@@ -200,11 +241,38 @@ export function refreshProject(project, {
   const after = staleness(project.root, { git: run });
   const exitCode = result.error ? (result.error.code || 1) : result.status;
   const advanced = after.generatedAt !== before.generatedAt;
-  if (exitCode !== 0) {
+  const wrote = pagesWritten(before, after);
+
+  // Read the run's own state. openwiki writes the marker as it ENTERS
+  // generation, so a marker that advanced proves pages were started, not
+  // finished; every run cut off by the runner's 600 s cap left
+  // status:"interrupted" while still rewriting real pages. Judge on what
+  // changed, and say plainly when a refresh is partially applied rather than
+  // reporting a kill as a failure or an incomplete run as success.
+  const outcome = after.generatedStatus === 'interrupted' || stillGenerating(project.root)
+    ? 'partial'
+    : (advanced ? 'refreshed' : 'unchanged');
+
+  if (exitCode !== 0 && !wrote) {
     return { ...project, action: 'failed', reason: result.error?.message || `exit ${exitCode}`, exitCode, ...after };
   }
-  if (!advanced) {
-    return { ...project, action: 'failed', reason: 'command exited 0 but the generated marker did not change', exitCode, ...after };
+  if (!advanced && !wrote) {
+    return { ...project, action: 'failed', reason: `command exited ${exitCode} and no page changed`, exitCode, ...after };
+  }
+  if (outcome === 'partial') {
+    return {
+      ...project,
+      action: 'partial',
+      reason: `${wrote} page(s) rewritten, but the run did not finish (the generator was cut off); it resumes on the next refresh`,
+      exitCode,
+      from: before.generatedAt,
+      to: after.generatedAt,
+      via,
+      ...after,
+    };
+  }
+  if (exitCode !== 0) {
+    return { ...project, action: 'failed', reason: result.error?.message || `exit ${exitCode}`, exitCode, ...after };
   }
   return { ...project, action: 'refreshed', from: before.generatedAt, to: after.generatedAt, durationMs: Date.now() - startedAt, via, ...after };
 }

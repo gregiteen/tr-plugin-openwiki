@@ -68,7 +68,27 @@ test('an exit code of 0 is not proof: the marker must advance', t => {
   const noop = () => ({ status: 0, stdout: '', stderr: '', error: null });
   const result = refreshProject(p, { key: 'k', run: (bin, argv, opts) => (argv ? noop() : noop()) });
   assert.equal(result.action, 'failed');
-  assert.match(result.reason, /marker did not change/);
+  assert.match(result.reason, /no page changed/);
+});
+
+test('a run cut off mid-generation is partial, not a failure and not a success', t => {
+  // Regression: the marker is written when generation BEGINS, so every refresh
+  // killed by the runner's 600 s cap advanced the marker while the run was
+  // still generating. Reporting that as 'refreshed' claimed success on an
+  // incomplete run; reporting it as 'failed' hid that real pages were written.
+  const p = project(t);
+  const started = '2026-10-31T00:11:53.340Z';
+  const run = (bin, argv) => {
+    if (bin === 'git') return gitStub()(bin, argv);
+    fs.writeFileSync(path.join(p.root, 'openwiki', 'architecture.md'), '# Rewritten\\n');
+    fs.writeFileSync(path.join(p.root, 'openwiki', '.last-update.json'), JSON.stringify({ updatedAt: started, status: 'interrupted' }));
+    fs.writeFileSync(path.join(p.root, 'openwiki', '.run.json'), JSON.stringify({ phase: 'generating' }));
+    return { status: null, stdout: '', stderr: '', error: { code: 'ETIMEDOUT', message: 'spawnSync openwiki ETIMEDOUT' } };
+  };
+  const result = refreshProject(p, { key: 'k', run, binary: 'openwiki' });
+  assert.equal(result.action, 'partial');
+  assert.match(result.reason, /did not finish/);
+  assert.equal(result.to, started);
 });
 
 test('a refresh that advances the marker is reported with its window', t => {
