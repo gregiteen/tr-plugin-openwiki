@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { hasWiki, isDue, readProjects, refreshProject, resolveKey, staleness } from '../src/refresh.mjs';
+import { hasWiki, isDue, readProjects, refreshProject, resolveGenerator, resolveKey, staleness } from '../src/refresh.mjs';
 
 // These pin the failure the capability exists to end: pages that rot while every
 // command involved reports success. A refresh is only real if the generated
@@ -95,6 +95,11 @@ test('a non-zero exit is a failure carrying its reason', t => {
 test('a missing generator is reported, never silently skipped', t => {
   const p = project(t);
   const run = () => ({ status: 1, stdout: '', stderr: '', error: { code: 'ENOENT', message: 'spawnSync openwiki ENOENT' } });
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-nogen-'));
+  t.after(() => fs.rmSync(empty, { recursive: true, force: true }));
+  const saved = os.homedir;
+  os.homedir = () => empty; // no npx cache, so resolution genuinely fails
+  t.after(() => { os.homedir = saved; });
   const result = refreshProject(p, { key: 'k', run });
   assert.equal(result.action, 'failed');
   assert.match(result.reason, /no openwiki generator available/);
@@ -155,4 +160,34 @@ test('the report counts pages it actually found, not projects it looked at', asy
   const reported = projects.map((p) => ({ ...p, wiki: hasWiki(p.root) }));
   assert.equal(reported.filter((r) => r.wiki).length, 1);
   assert.equal(reported.filter((r) => !r.wiki).length, 1);
+});
+
+test('a cached npx install is preferred over re-resolving through the network', t => {
+  // Regression: npx was the fallback, so a slow registry failed the whole
+  // refresh with 'spawnSync npx ETIMEDOUT' even though a fetched copy was
+  // already sitting in the npx cache.
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-npxcache-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const binDir = path.join(home, '.npm', '_npx', 'abc123', 'node_modules', '.bin');
+  fs.mkdirSync(binDir, { recursive: true });
+  const cached = path.join(binDir, 'openwiki');
+  fs.writeFileSync(cached, '#!/bin/sh\n');
+
+  const run = (bin, argv) => (bin === 'which' ? { status: 1, stdout: '', error: null } : { status: 1, stdout: '', error: null });
+  const resolved = resolveGenerator({ run, home });
+  assert.equal(resolved.command, cached);
+  assert.equal(resolved.via, 'npx cache');
+
+  // With no cache and no PATH entry, npx is still offered, but labelled as the
+  // network path so a timeout is attributable.
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-nocache-'));
+  t.after(() => fs.rmSync(empty, { recursive: true, force: true }));
+  // `which openwiki` must fail while `which npx` succeeds, or this resolves as PATH.
+  const viaNpx = resolveGenerator({
+    run: (bin, argv) => (bin === 'which' && argv[0] === 'npx'
+      ? { status: 0, stdout: '/usr/bin/npx\n', error: null }
+      : { status: 1, stdout: '', error: null }),
+    home: empty,
+  });
+  assert.match(viaNpx.via, /network/);
 });

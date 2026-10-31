@@ -137,20 +137,39 @@ export function resolveKey({ keys = ['OPENROUTER_API_KEY', 'JSN_OPENROUTER_API_K
  *
  * `openwiki` is not installed on PATH on most machines — it is fetched or run
  * through npx — so assuming the bare name produced `spawnSync openwiki ENOENT`
- * for every project that did have pages. Resolve the real binary, then fall
- * back to npx, and say plainly which was used.
+ * for every project that did have pages.
+ *
+ * npx is the last resort, not the fallback: `npx openwiki` re-resolves against
+ * the registry and a slow or unreachable network fails the whole refresh with
+ * `spawnSync npx ETIMEDOUT`. A previously fetched copy already sits in the npx
+ * cache, so use that before going to the network, and only reach for `--yes`
+ * when nothing cached exists.
  */
-export function resolveGenerator({ run = spawnSync, env = process.env } = {}) {
+export function resolveGenerator({ run = spawnSync, env = process.env, home = os.homedir() } = {}) {
   const local = path.join(process.cwd(), 'node_modules', '.bin', 'openwiki');
   if (fs.existsSync(local)) return { command: local, args: [], via: 'local node_modules/.bin' };
+
   const onPath = run('which', ['openwiki'], { encoding: 'utf8' });
   if (!onPath.error && onPath.status === 0) {
     const found = String(onPath.stdout || '').trim().split('\n').pop();
     if (found) return { command: found, args: [], via: 'PATH' };
   }
+
+  // A cached npx install is a real binary and needs no network.
+  const cacheRoot = path.join(home, '.npm', '_npx');
+  try {
+    const entries = fs.readdirSync(cacheRoot, { withFileTypes: true })
+      .filter((e) => e.isDirectory())
+      .map((e) => path.join(cacheRoot, e.name, 'node_modules', '.bin', 'openwiki'))
+      .filter((candidate) => fs.existsSync(candidate))
+      .map((candidate) => ({ candidate, mtime: fs.statSync(candidate).mtimeMs }))
+      .sort((a, b) => b.mtime - a.mtime);
+    if (entries.length) return { command: entries[0].candidate, args: [], via: 'npx cache' };
+  } catch { /* no cache directory */ }
+
   const npx = run('which', ['npx'], { encoding: 'utf8' });
   if (!npx.error && npx.status === 0) {
-    return { command: 'npx', args: ['--yes', 'openwiki@0.7.2'], via: 'npx openwiki@0.7.2' };
+    return { command: 'npx', args: ['--yes', 'openwiki@0.7.2'], via: 'npx openwiki@0.7.2 (network)' };
   }
   return { command: null, args: [], via: null };
 }
