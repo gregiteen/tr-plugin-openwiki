@@ -175,3 +175,76 @@ export function bootstrapWikiPages({ targetDirectory, templates = {}, dryRun = f
     preserved
   };
 }
+
+/**
+ * Compares two semantic version strings.
+ * Returns 1 if v1 > v2, -1 if v1 < v2, and 0 when versions match.
+ * @param {string} v1 First version string
+ * @param {string} v2 Second version string
+ * @returns {number}
+ */
+export function compareSemanticVersions(v1 = '', v2 = '') {
+  const parse = (v) => {
+    const clean = String(v || '').replace(/^[^\d]*/, '').split('-')[0];
+    const parts = clean.split('.').map(n => Number.parseInt(n, 10) || 0);
+    while (parts.length < 3) parts.push(0);
+    return parts;
+  };
+
+  const [maj1, min1, pat1] = parse(v1);
+  const [maj2, min2, pat2] = parse(v2);
+
+  if (maj1 !== maj2) return maj1 > maj2 ? 1 : -1;
+  if (min1 !== min2) return min1 > min2 ? 1 : -1;
+  if (pat1 !== pat2) return pat1 > pat2 ? 1 : -1;
+  return 0;
+}
+
+/**
+ * Creates an execution plan for propagating an updated OpenWiki generator across projects.
+ * @param {object} options
+ * @param {Array<{ name: string, root: string }>} options.projects Registered projects
+ * @param {string} options.latestVersion Upstream generator version
+ * @param {string} [options.currentVersion] Currently recorded generator version
+ * @returns {{ updateRequired: boolean, eligibleCount: number, plannedActions: Array<{ name: string, root: string, action: string, generatorVersion: string }> }}
+ */
+export function createPropagationPlan({ projects = [], latestVersion = '', currentVersion = '' } = {}) {
+  const updateRequired = compareSemanticVersions(latestVersion, currentVersion) > 0;
+  const plannedActions = [];
+
+  for (const project of projects) {
+    if (!project || typeof project.root !== 'string') continue;
+    const staleness = inspectWikiStaleness({ root: project.root });
+    if (!staleness.hasWiki) continue;
+
+    plannedActions.push({
+      name: project.name || path.basename(project.root),
+      root: project.root,
+      action: updateRequired ? 'regenerate' : 'verify',
+      generatorVersion: latestVersion || currentVersion || 'latest'
+    });
+  }
+
+  return {
+    updateRequired,
+    eligibleCount: plannedActions.length,
+    plannedActions
+  };
+}
+
+/**
+ * Standardizes a propagation execution receipt for persistent audit logs.
+ * @param {object} receipt
+ * @returns {{ timestamp: string, previousVersion: string, newVersion: string, totalProjects: number, updatedProjects: number, failedProjects: number, ok: boolean }}
+ */
+export function formatPropagationReceipt(receipt = {}) {
+  return {
+    timestamp: receipt.timestamp || new Date().toISOString(),
+    previousVersion: String(receipt.previousVersion || 'unknown'),
+    newVersion: String(receipt.newVersion || 'unknown'),
+    totalProjects: Number.isInteger(receipt.totalProjects) ? receipt.totalProjects : 0,
+    updatedProjects: Number.isInteger(receipt.updatedProjects) ? receipt.updatedProjects : 0,
+    failedProjects: Number.isInteger(receipt.failedProjects) ? receipt.failedProjects : 0,
+    ok: Boolean(receipt.ok ?? (receipt.failedProjects === 0))
+  };
+}

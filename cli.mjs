@@ -3,13 +3,11 @@
  * OpenWiki CLI Handler
  * Executed via: npx total-recall openwiki <subcommand>
  */
-// Scaffold: report honestly what exists. Add each real subcommand to
-// IMPLEMENTED and to plugin.json "cli.subcommands" as it is built.
-
 import fs from "node:fs";
 import path from "node:path";
 import { runBootstrapCommand } from './src/bootstrap.mjs';
 import { describeRetention, hasWiki, isDue, readProjects, refreshProject, resolveKey, staleness } from './src/refresh.mjs';
+import { announceNewVersion, checkUpstreamStatus, propagateUpdates, readUpstreamState } from './src/upstream-watcher.mjs';
 
 /**
  * Regenerate the generated pages of every registered project that carries them.
@@ -23,9 +21,6 @@ async function refreshCommand(args) {
   const json = args.includes('--json');
   const apply = args.includes('--apply');
   const force = args.includes('--force');
-  // Accept both `--repo <name>` and `--repo=<name>`. Only the `=` form was
-  // parsed, so the documented space form matched nothing and the command ran
-  // against every project instead of the one asked for.
   const repoIndex = args.indexOf('--repo');
   const onlyArg = args.find((a) => a.startsWith('--repo='));
   const only = onlyArg
@@ -51,9 +46,6 @@ async function refreshCommand(args) {
 
   const reports = [];
   for (const project of projects) {
-    // A repository with no generated pages has nothing to refresh, and must not
-    // be given any: the report counts pages it found, never projects it looked
-    // at, so "never generated" here means the directory is genuinely absent.
     if (!hasWiki(project.root)) {
       reports.push({ ...project, action: 'skipped', reason: 'no generated openwiki/ pages' });
       continue;
@@ -83,12 +75,6 @@ async function refreshCommand(args) {
       process.exitCode = 1;
       return;
     }
-    // The plugin runner SIGKILLs the whole command at 600000 ms. Bounding only
-    // each project is not enough: one long regeneration consumes the entire
-    // budget and the process dies before it can report, so nothing is written
-    // and the caller sees a bare failure with no record of what happened.
-    // Reserve time for the report so the command always returns with what it
-    // did and what is still due.
     const RUNNER_BUDGET_MS = 600000;
     const REPORT_RESERVE_MS = 45000;
     const deadline = Date.now() + RUNNER_BUDGET_MS - REPORT_RESERVE_MS;
@@ -205,25 +191,134 @@ async function ingestCommand(args) {
   }
 }
 
+/**
+ * Surveillance command for monitoring the upstream open-source OpenWiki package.
+ */
+async function watchCommand(args) {
+  const json = args.includes('--json');
+  const checkOnly = args.includes('--check-only');
+  const announce = args.includes('--announce') || (!checkOnly && !args.includes('--no-announce'));
+  const propagate = args.includes('--propagate');
+
+  const status = await checkUpstreamStatus();
+  let announcement = null;
+  let propagation = null;
+
+  if (status.ok && status.updateAvailable) {
+    if (announce) {
+      announcement = await announceNewVersion({
+        latestVersion: status.latestVersion,
+        currentVersion: status.currentVersion,
+        releaseNotesUrl: status.releaseNotesUrl
+      });
+    }
+    if (propagate) {
+      propagation = await propagateUpdates({ force: true });
+    }
+  }
+
+  const payload = {
+    ok: status.ok,
+    status,
+    announcement,
+    propagation
+  };
+
+  if (json) {
+    console.log(JSON.stringify(payload, null, 2));
+  } else {
+    console.log('\nOpenWiki Upstream Watcher:');
+    console.log(`  Active Recorded Version : v${status.currentVersion}`);
+    console.log(`  Latest Upstream Version : v${status.latestVersion}`);
+    console.log(`  Update Available        : ${status.updateAvailable ? 'YES (Increment Detected)' : 'No (Current)'}`);
+    if (status.releaseNotesUrl) {
+      console.log(`  Release Notes           : ${status.releaseNotesUrl}`);
+    }
+    if (announcement?.announced) {
+      console.log(`  Operator Announcement   : Dispatched successfully`);
+    }
+    if (propagation) {
+      console.log(`  Fleet Propagation       : ${propagation.ok ? 'Completed' : 'Failed'} (${propagation.updatedCount} projects updated)`);
+    }
+    console.log('');
+  }
+
+  if (!status.ok) process.exitCode = 1;
+}
+
+/**
+ * Propagate updated generator across registered repositories.
+ */
+async function propagateCommand(args) {
+  const json = args.includes('--json');
+  const force = args.includes('--force');
+  const dryRun = args.includes('--dry-run');
+  const repoIndex = args.indexOf('--repo');
+  const onlyArg = args.find((a) => a.startsWith('--repo='));
+  const repo = onlyArg
+    ? onlyArg.slice('--repo='.length)
+    : (repoIndex >= 0 && args[repoIndex + 1] && !args[repoIndex + 1].startsWith('--') ? args[repoIndex + 1] : null);
+
+  const result = await propagateUpdates({ repo, force, dryRun });
+
+  if (json) {
+    console.log(JSON.stringify(result, null, 2));
+  } else {
+    console.log(`\nOpenWiki Fleet Propagation (${dryRun ? 'DRY RUN' : 'APPLY'}):`);
+    console.log(`  Eligible Repositories : ${result.eligibleCount || 0}`);
+    console.log(`  Updated Repositories  : ${result.updatedCount || 0}`);
+    console.log(`  Failed Repositories   : ${result.failedCount || 0}`);
+    if (Array.isArray(result.reports)) {
+      for (const r of result.reports) {
+        console.log(`  • ${r.name}: ${r.action}${r.reason ? ` — ${r.reason}` : ''}`);
+      }
+    }
+    console.log('');
+  }
+
+  if (!result.ok) process.exitCode = 1;
+}
+
 const IMPLEMENTED = {};
 IMPLEMENTED.probe = probeCommand;
 IMPLEMENTED.hubs = hubsCommand;
 IMPLEMENTED.ingest = ingestCommand;
 IMPLEMENTED.bootstrap = runBootstrapCommand;
 IMPLEMENTED.refresh = refreshCommand;
+IMPLEMENTED.watch = watchCommand;
+IMPLEMENTED.propagate = propagateCommand;
 
+export async function run(argv = process.argv) {
+  let rawArgs = Array.isArray(argv) && argv.length > 0 ? [...argv] : process.argv.slice(2);
+  while (rawArgs.length > 0 && (
+    rawArgs[0].endsWith('node') ||
+    rawArgs[0].endsWith('total-recall') ||
+    rawArgs[0].endsWith('cli.mjs') ||
+    rawArgs[0] === 'openwiki'
+  )) {
+    rawArgs.shift();
+  }
 
-export async function run(argv = []) {
-  const args = Array.isArray(argv) ? argv.slice(3) : [];
-  const sub = args[0] || "status";
-  const json = args.includes("--json");
+  const sub = rawArgs[0] || "status";
+  const json = rawArgs.includes("--json");
 
   if (sub === "status") {
-    const status = { plugin: "openwiki", implemented: Object.keys(IMPLEMENTED) };
-    if (json) console.log(JSON.stringify(status));
-    else console.log(status.implemented.length
-      ? `OpenWiki: implemented subcommands: ${status.implemented.join(", ")}`
-      : `OpenWiki: scaffold only — no subcommands implemented yet.`);
+    const upstream = readUpstreamState();
+    const status = {
+      plugin: "openwiki",
+      implemented: Object.keys(IMPLEMENTED),
+      upstream: {
+        recordedVersion: upstream.currentRecordedVersion,
+        latestVersion: upstream.latestKnownVersion,
+        lastChecked: upstream.lastCheckedAt,
+        lastPropagated: upstream.lastPropagatedAt
+      }
+    };
+    if (json) console.log(JSON.stringify(status, null, 2));
+    else {
+      console.log(`OpenWiki: implemented subcommands: ${status.implemented.join(", ")}`);
+      console.log(`Upstream Status: recorded v${status.upstream.recordedVersion}, latest v${status.upstream.latestVersion}`);
+    }
     return;
   }
 
@@ -235,7 +330,7 @@ export async function run(argv = []) {
     total-recall openwiki <subcommand> [options]
 
   Subcommands:
-    status                    Show OpenWiki plugin status
+    status                    Show OpenWiki plugin and upstream status
     probe [--json]            Check subsystem health
     hubs [--json]             List indexed documentation hubs
     ingest <path> [options]   Ingest Markdown files into knowledge graph
@@ -244,14 +339,23 @@ export async function run(argv = []) {
     refresh [--repo <name>] [--apply] [--force] [--json]
                               Report which registered projects' generated pages are stale;
                               --apply regenerates stale pages (writes openwiki/ only)
+    watch [--check-only] [--announce] [--propagate] [--json]
+                              Watch upstream OpenWiki repository and announce new versions
+    propagate [--repo <name>] [--force] [--dry-run] [--json]
+                              Propagate updated generator across registered repositories
 `);
     return;
   }
 
-  if (Object.hasOwn(IMPLEMENTED, sub)) return IMPLEMENTED[sub](args.slice(1));
+  if (Object.hasOwn(IMPLEMENTED, sub)) return IMPLEMENTED[sub](rawArgs.slice(1));
 
   if (json) console.log(JSON.stringify({ ok: false, error: `OpenWiki operation is not implemented: ${sub}` }));
   console.error(`OpenWiki: "${sub}" is not implemented.`);
   process.exitCode = 2;
 }
+
+if (process.argv[1] && (process.argv[1].endsWith('cli.mjs') || process.argv[1].endsWith('tr-plugin-openwiki'))) {
+  run(process.argv);
+}
+
 export default run;

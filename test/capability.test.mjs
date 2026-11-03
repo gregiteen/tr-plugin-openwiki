@@ -7,7 +7,10 @@ import {
   discoverWikiHubs,
   parseWikiHub,
   inspectWikiStaleness,
-  bootstrapWikiPages
+  bootstrapWikiPages,
+  compareSemanticVersions,
+  createPropagationPlan,
+  formatPropagationReceipt
 } from '../capability/index.mjs';
 
 test('capability: discoverWikiHubs discovers and sorts markdown hubs with line counts', (t) => {
@@ -96,4 +99,59 @@ test('capability: bootstrapWikiPages creates missing pages and preserves existin
 
   const archContent = fs.readFileSync(path.join(target, 'architecture.md'), 'utf8');
   assert.equal(archContent, '# Architecture Skeleton\n');
+});
+
+test('capability: compareSemanticVersions correctly ranks version numbers', () => {
+  assert.equal(compareSemanticVersions('0.7.3', '0.7.2'), 1);
+  assert.equal(compareSemanticVersions('0.7.2', '0.7.3'), -1);
+  assert.equal(compareSemanticVersions('v0.7.3', '0.7.3'), 0);
+  assert.equal(compareSemanticVersions('1.0.0', '0.9.9'), 1);
+  assert.equal(compareSemanticVersions('0.8.0', '0.7.99'), 1);
+  assert.equal(compareSemanticVersions('0.7.3-beta.1', '0.7.3'), 0);
+});
+
+test('capability: createPropagationPlan targets only projects with openwiki hubs', (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-prop-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+
+  const repoWithWiki = path.join(tmp, 'repo-a');
+  const repoWithoutWiki = path.join(tmp, 'repo-b');
+  fs.mkdirSync(path.join(repoWithWiki, 'openwiki'), { recursive: true });
+  fs.mkdirSync(repoWithoutWiki, { recursive: true });
+
+  const projects = [
+    { name: 'repo-a', root: repoWithWiki },
+    { name: 'repo-b', root: repoWithoutWiki }
+  ];
+
+  const plan = createPropagationPlan({
+    projects,
+    latestVersion: '0.7.3',
+    currentVersion: '0.7.2'
+  });
+
+  assert.equal(plan.updateRequired, true);
+  assert.equal(plan.eligibleCount, 1);
+  assert.equal(plan.plannedActions.length, 1);
+  assert.equal(plan.plannedActions[0].name, 'repo-a');
+  assert.equal(plan.plannedActions[0].action, 'regenerate');
+  assert.equal(plan.plannedActions[0].generatorVersion, '0.7.3');
+});
+
+test('capability: formatPropagationReceipt produces valid standardized audit receipts', () => {
+  const receipt = formatPropagationReceipt({
+    previousVersion: '0.7.2',
+    newVersion: '0.7.3',
+    totalProjects: 17,
+    updatedProjects: 17,
+    failedProjects: 0
+  });
+
+  assert.equal(receipt.previousVersion, '0.7.2');
+  assert.equal(receipt.newVersion, '0.7.3');
+  assert.equal(receipt.totalProjects, 17);
+  assert.equal(receipt.updatedProjects, 17);
+  assert.equal(receipt.failedProjects, 0);
+  assert.equal(receipt.ok, true);
+  assert.ok(typeof receipt.timestamp === 'string');
 });

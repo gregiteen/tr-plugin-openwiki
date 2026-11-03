@@ -160,7 +160,7 @@ export function resolveKey({ keys = ['OPENROUTER_API_KEY', 'JSN_OPENROUTER_API_K
  * cache, so use that before going to the network, and only reach for `--yes`
  * when nothing cached exists.
  */
-export function resolveGenerator({ run = spawnSync, env = process.env, home = os.homedir() } = {}) {
+export function resolveGenerator({ run = spawnSync, env = process.env, home = os.homedir(), targetVersion = null } = {}) {
   const local = path.join(process.cwd(), 'node_modules', '.bin', 'openwiki');
   if (fs.existsSync(local)) return { command: local, args: [], via: 'local node_modules/.bin' };
 
@@ -184,7 +184,8 @@ export function resolveGenerator({ run = spawnSync, env = process.env, home = os
 
   const npx = run('which', ['npx'], { encoding: 'utf8' });
   if (!npx.error && npx.status === 0) {
-    return { command: 'npx', args: ['--yes', 'openwiki@0.7.2'], via: 'npx openwiki@0.7.2 (network)' };
+    const versionTag = targetVersion || '0.7.3';
+    return { command: 'npx', args: ['--yes', `openwiki@${versionTag}`], via: `npx openwiki@${versionTag} (network)` };
   }
   return { command: null, args: [], via: null };
 }
@@ -216,14 +217,14 @@ export function stillGenerating(root) {
 }
 
 export function refreshProject(project, {
-  key, binary = null, binaryArgs = [], timeoutMs = 30 * 60 * 1000, run = spawnSync, now = Date.now(),
+  key, binary = null, binaryArgs = [], timeoutMs = 30 * 60 * 1000, run = spawnSync, now = Date.now(), targetVersion = null,
 } = {}) {
   const before = staleness(project.root, { git: run });
   if (!hasWiki(project.root)) return { ...project, action: 'skipped', reason: 'no generated openwiki/ pages', ...before };
 
   let command = binary, args = binaryArgs, via = binary ? 'explicit' : null;
   if (!command) {
-    const resolved = resolveGenerator({ run });
+    const resolved = resolveGenerator({ run, targetVersion });
     if (!resolved.command) {
       return { ...project, action: 'failed', reason: 'no openwiki generator available (no local .bin, no PATH entry, no npx)', ...before };
     }

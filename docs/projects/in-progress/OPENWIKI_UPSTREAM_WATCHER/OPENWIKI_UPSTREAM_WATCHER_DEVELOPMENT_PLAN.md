@@ -1,0 +1,54 @@
+# OPENWIKI_UPSTREAM_WATCHER — Development Plan
+
+> **Project Prefix**: `OPENWIKI_UPSTREAM_WATCHER`
+> **Kanban State**: In Progress
+> **Author**: Antigravity
+> **Date**: 2026-11-02
+
+---
+
+## Phase 1: Pure Capability Brick Extensions
+Goal: Implement zero-dependency version comparison and propagation planning logic in `capability/index.mjs`.
+
+- Task 1.1: Implement `compareSemanticVersions(current, target)` in `capability/index.mjs`.
+- Task 1.2: Implement `createPropagationPlan(options)` and `formatPropagationReceipt(receipt)` in `capability/index.mjs`.
+- Task 1.3: Document new exported functions in `capability/BRICK.md`.
+- Task 1.4: Add unit tests in `test/capability.test.mjs` verifying all calculation paths.
+
+---
+
+## Phase 2: Upstream Watcher and State Management
+Goal: Author `src/upstream-watcher.mjs` with robust registry querying, state persistence, and operator announcement.
+
+- Task 2.1: Author `fetchUpstreamRelease` supporting npm registry and GitHub releases API with timeout controls.
+- Task 2.2: Author `checkUpstreamStatus` with persistent storage management.
+- Task 2.3: Author `announceNewVersion` using Total Recall alert infrastructure.
+- Task 2.4: Author `propagateUpdates` orchestrating fleet documentation regeneration and vault ingestion.
+
+---
+
+## Phase 3: Generator Resolution and CLI Subcommands
+Goal: Connect dynamic version resolution and expose user commands.
+
+- Task 3.1: Update `src/refresh.mjs` to resolve the latest known upstream version dynamically.
+- Task 3.2: Expose `watch` and `propagate` in `cli.mjs`.
+- Task 3.3: Declare subcommands and scheduled task in `plugin.json`.
+- Task 3.4: Author comprehensive unit tests in `test/upstream-watcher.test.mjs`.
+
+---
+
+## Phase 4: Component Card Visualizer Update
+Goal: Expose upstream version indicators on the card face.
+
+- Task 4.1: Render upstream status pill within `ui/card.js`.
+- Task 4.2: Ensure design token compliance and verify touch target dimensions.
+- Task 4.3: Validate zero test regressions in `test/card-logic.test.mjs`.
+
+---
+
+## Phase 5: Verification and Action Log Completion
+Goal: Confirm full test suite execution, validator compliance, and tracker finalization.
+
+- Task 5.1: Execute `npm test` across all test files.
+- Task 5.2: Execute `record.mjs` and confirm 25 passed checks with zero warnings.
+- Task 5.3: Update action log within `OPENWIKI_UPSTREAM_WATCHER_PROJECT_TRACKER.md`.

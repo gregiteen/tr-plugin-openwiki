@@ -2,8 +2,8 @@
  * OpenWiki — Knowledge Graph & Multi-Repo Documentation Wiki
  * Bespoke Card Face: Deep Slate & Knowledge Amber Interface.
  *
- * Exposes live hub discovery, markdown file inspection, and structured ingestion controls.
- * Operates without mock data, boilerplate text sinks, or template layouts.
+ * Exposes live hub discovery, markdown file inspection, upstream release surveillance,
+ * and structured fleet propagation controls. Operates without mock data or boilerplate sinks.
  */
 
 export class OpenWikiCard extends HTMLElement {
@@ -17,6 +17,7 @@ export class OpenWikiCard extends HTMLElement {
     this.executionResult = null;
     this.errorMessage = null;
     this.lastRefreshedAt = null;
+    this.upstream = null;
   }
 
   connectedCallback() {
@@ -45,6 +46,15 @@ export class OpenWikiCard extends HTMLElement {
         } else {
           this.hubs = [];
           this.statusText = 'UNINDEXED';
+        }
+
+        try {
+          const statusRes = await this.host.run('status', ['--json']);
+          if (statusRes?.upstream) {
+            this.upstream = statusRes.upstream;
+          }
+        } catch {
+          // Upstream metadata optional
         }
       } else {
         this.statusText = 'DISCONNECTED';
@@ -117,12 +127,71 @@ export class OpenWikiCard extends HTMLElement {
     }
   }
 
+  async executeWatch() {
+    if (this.loading) return;
+    this.loading = true;
+    this.executionResult = null;
+    this.errorMessage = null;
+    this.render();
+
+    try {
+      if (this.host && typeof this.host.run === 'function') {
+        const res = await this.host.run('watch', ['--json']);
+        this.executionResult = {
+          action: 'watch',
+          details: res && typeof res === 'object' ? res : { message: String(res || 'Completed') },
+          timestamp: new Date().toLocaleTimeString()
+        };
+        if (res?.status) {
+          this.upstream = {
+            recordedVersion: res.status.currentVersion,
+            latestVersion: res.status.latestVersion
+          };
+        }
+      } else {
+        throw new Error('Host execution context unavailable');
+      }
+    } catch (err) {
+      this.errorMessage = err.message || 'Upstream surveillance failure';
+    } finally {
+      this.loading = false;
+      this.refreshHubs();
+    }
+  }
+
+  async executePropagate() {
+    if (this.loading) return;
+    this.loading = true;
+    this.executionResult = null;
+    this.errorMessage = null;
+    this.render();
+
+    try {
+      if (this.host && typeof this.host.run === 'function') {
+        const res = await this.host.run('propagate', ['--json']);
+        this.executionResult = {
+          action: 'propagate',
+          details: res && typeof res === 'object' ? res : { message: String(res || 'Completed') },
+          timestamp: new Date().toLocaleTimeString()
+        };
+      } else {
+        throw new Error('Host execution context unavailable');
+      }
+    } catch (err) {
+      this.errorMessage = err.message || 'Fleet propagation failure';
+    } finally {
+      this.loading = false;
+      this.refreshHubs();
+    }
+  }
+
   render() {
     if (!this.shadowRoot) return;
 
     const countText = this.hubs.length ? `${this.hubs.length} Hubs` : '—';
     const totalLines = this.hubs.reduce((acc, h) => acc + (h.lines || 0), 0);
     const linesText = this.hubs.length ? `${totalLines.toLocaleString()} Lines` : '—';
+    const upstreamText = this.upstream?.latestVersion ? `v${this.upstream.latestVersion}` : 'Tracking';
 
     this.shadowRoot.innerHTML = `
       <style>
@@ -187,27 +256,33 @@ export class OpenWikiCard extends HTMLElement {
         }
 
         .status-pill {
-          font-size: 11px;
-          font-weight: 600;
-          text-transform: uppercase;
+          display: inline-flex;
+          align-items: center;
           padding: 4px 10px;
           border-radius: 12px;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 0.04em;
+          text-transform: uppercase;
           background: var(--face-surface-subtle);
-          color: var(--face-accent);
+          color: var(--face-text-muted);
+          border: 1px solid var(--border, var(--face-border));
         }
 
         .status-pill.ok {
           color: var(--face-ok);
+          border-color: var(--face-ok);
         }
 
         .status-pill.danger {
           color: var(--face-danger);
+          border-color: var(--face-danger);
         }
 
         .stats-grid {
           display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 12px;
+          grid-template-columns: repeat(3, 1fr);
+          gap: 8px;
           margin-bottom: 16px;
         }
 
@@ -215,87 +290,75 @@ export class OpenWikiCard extends HTMLElement {
           background: var(--face-surface);
           border: 1px solid var(--border, var(--face-border));
           border-radius: 6px;
-          padding: 12px;
+          padding: 10px;
         }
 
         .stat-label {
           font-size: 11px;
-          font-weight: 500;
-          color: var(--face-text-muted);
           text-transform: uppercase;
+          letter-spacing: 0.04em;
+          color: var(--face-text-muted);
           margin-bottom: 4px;
         }
 
         .stat-value {
-          font-size: 18px;
+          font-size: 16px;
           font-weight: 700;
           color: var(--text-primary, var(--face-text));
+          font-family: ui-monospace, monospace;
         }
 
         .section-header {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          font-size: 12px;
-          font-weight: 600;
-          color: var(--face-text-muted);
-          text-transform: uppercase;
           margin-bottom: 8px;
+        }
+
+        .section-title {
+          font-size: 12px;
+          font-weight: 700;
+          text-transform: uppercase;
+          letter-spacing: 0.05em;
+          color: var(--face-accent);
         }
 
         .hub-list {
           display: flex;
           flex-direction: column;
-          gap: 8px;
+          gap: 6px;
           margin-bottom: 16px;
           max-height: 180px;
           overflow-y: auto;
         }
 
-        .hub-card {
+        .hub-item {
           display: flex;
           align-items: center;
           justify-content: space-between;
-          gap: 12px;
           background: var(--face-surface);
           border: 1px solid var(--border, var(--face-border));
           border-radius: 6px;
           padding: 8px 12px;
-          min-height: 44px;
-        }
-
-        .hub-info {
-          display: flex;
-          flex-direction: column;
-          gap: 2px;
-          overflow: hidden;
+          font-size: 13px;
         }
 
         .hub-title {
-          font-size: 13px;
           font-weight: 600;
           color: var(--text-primary, var(--face-text));
-          white-space: nowrap;
-          overflow: hidden;
-          text-overflow: ellipsis;
-        }
-
-        .hub-path {
-          font-family: ui-monospace, monospace;
-          font-size: 11px;
-          color: var(--face-text-muted);
         }
 
         .hub-meta {
           font-family: ui-monospace, monospace;
           font-size: 11px;
-          color: var(--face-accent);
-          white-space: nowrap;
+          color: var(--face-text-muted);
         }
 
-        .empty-hub-state {
-          padding: 16px;
-          text-align: center;
+        .empty-state {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 24px;
           color: var(--face-text-muted);
           background: var(--face-surface);
           border: 1px dashed var(--border, var(--face-border));
@@ -347,8 +410,8 @@ export class OpenWikiCard extends HTMLElement {
         }
 
         .button-group {
-          display: flex;
-          flex-wrap: wrap;
+          display: grid;
+          grid-template-columns: repeat(2, 1fr);
           gap: 8px;
         }
 
@@ -357,13 +420,14 @@ export class OpenWikiCard extends HTMLElement {
           align-items: center;
           justify-content: center;
           min-height: 44px;
-          padding: 0 16px;
-          font-size: 13px;
+          padding: 0 12px;
+          font-size: 12px;
           font-weight: 600;
           border-radius: 6px;
           border: 1px solid transparent;
           cursor: pointer;
           transition: background-color 0.15s ease, border-color 0.15s ease;
+          text-align: center;
         }
 
         .btn-primary {
@@ -442,40 +506,37 @@ export class OpenWikiCard extends HTMLElement {
           <div class="stat-value">${countText}</div>
         </div>
         <div class="stat-card">
-          <div class="stat-label">Total Documentation</div>
+          <div class="stat-label">Documentation Lines</div>
           <div class="stat-value">${linesText}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Upstream Generator</div>
+          <div class="stat-value">${upstreamText}</div>
         </div>
       </div>
 
       ${this.errorMessage ? `
         <div class="error-deck">
-          <strong>Fault:</strong> ${this.errorMessage}
+          ${this.errorMessage}
         </div>
       ` : ''}
 
       <div class="section-header">
-        <span>Verified Hubs</span>
-        ${this.lastRefreshedAt ? `<span>Checked: ${this.lastRefreshedAt}</span>` : ''}
+        <span class="section-title">Knowledge Hubs</span>
+        <button id="btn-refresh" class="btn btn-secondary" style="min-height: 32px; padding: 0 10px; font-size: 11px;" ${this.loading ? 'disabled' : ''}>
+          Sync
+        </button>
       </div>
 
       <div class="hub-list">
-        ${this.hubs.length ? this.hubs.map(h => `
-          <div class="hub-card">
-            <div class="hub-info">
-              <span class="hub-title">${h.title}</span>
-              <span class="hub-path">${h.path}</span>
-            </div>
-            <span class="hub-meta">${h.lines} lines · ${Math.round(h.size_bytes / 1024 * 10) / 10} KB</span>
+        ${this.hubs.length === 0 ? `
+          <div class="empty-state">No documentation hubs indexed in ${this.targetPath}</div>
+        ` : this.hubs.map(h => `
+          <div class="hub-item">
+            <span class="hub-title">${h.title}</span>
+            <span class="hub-meta">${h.lines} lines · ${h.path}</span>
           </div>
-        `).join('') : `
-          <div class="empty-hub-state">
-            No documentation hubs discovered in this repository
-          </div>
-        `}
-      </div>
-
-      <div class="section-header">
-        <span>Ingestion & Maintenance</span>
+        `).join('')}
       </div>
 
       <div class="ingest-deck">
@@ -500,13 +561,16 @@ export class OpenWikiCard extends HTMLElement {
 
         <div class="button-group">
           <button id="btn-ingest" class="btn btn-primary" ${this.loading ? 'disabled' : ''}>
-            ${this.loading ? 'Executing…' : 'Ingest Documentation'}
+            ${this.loading ? 'Processing…' : 'Ingest Documentation'}
           </button>
           <button id="btn-bootstrap" class="btn btn-secondary" ${this.loading ? 'disabled' : ''}>
             Bootstrap Wiki
           </button>
-          <button id="btn-refresh" class="btn btn-secondary" ${this.loading ? 'disabled' : ''}>
-            Check Hubs
+          <button id="btn-watch" class="btn btn-secondary" ${this.loading ? 'disabled' : ''}>
+            Check Upstream
+          </button>
+          <button id="btn-propagate" class="btn btn-secondary" ${this.loading ? 'disabled' : ''}>
+            Propagate Fleet
           </button>
         </div>
       </div>
@@ -555,6 +619,16 @@ export class OpenWikiCard extends HTMLElement {
     const btnRefresh = shadow.querySelector('#btn-refresh');
     if (btnRefresh) {
       btnRefresh.addEventListener('click', () => this.refreshHubs());
+    }
+
+    const btnWatch = shadow.querySelector('#btn-watch');
+    if (btnWatch) {
+      btnWatch.addEventListener('click', () => this.executeWatch());
+    }
+
+    const btnPropagate = shadow.querySelector('#btn-propagate');
+    if (btnPropagate) {
+      btnPropagate.addEventListener('click', () => this.executePropagate());
     }
   }
 }

@@ -1,6 +1,6 @@
 # OpenWiki Capability Brick
 
-Portable documentation discovery, markdown knowledge hub parsing, and directory scaffolding without host dependencies.
+Portable documentation discovery, markdown knowledge hub parsing, upstream version comparison, and directory scaffolding without host dependencies.
 
 ## Installation & Vendoring
 
@@ -17,7 +17,10 @@ import {
   discoverWikiHubs,
   parseWikiHub,
   inspectWikiStaleness,
-  bootstrapWikiPages
+  bootstrapWikiPages,
+  compareSemanticVersions,
+  createPropagationPlan,
+  formatPropagationReceipt
 } from './capability/index.mjs';
 
 // 1. Discover all documentation hubs in a project
@@ -32,7 +35,19 @@ console.log(hubData.title); // "Architecture"
 const staleness = inspectWikiStaleness({ root: process.cwd() });
 console.log(staleness.isStale);
 
-// 4. Bootstrap wiki skeleton
+// 4. Compare version strings
+const comparison = compareSemanticVersions('0.7.3', '0.7.2');
+console.log(comparison > 0); // true
+
+// 5. Build propagation plan across registered repositories
+const plan = createPropagationPlan({
+  projects: [{ name: 'api', root: '/repos/api' }],
+  latestVersion: '0.7.3',
+  currentVersion: '0.7.2'
+});
+console.log(plan.updateRequired); // true
+
+// 6. Bootstrap wiki skeleton
 const result = bootstrapWikiPages({
   targetDirectory: './openwiki',
   templates: {

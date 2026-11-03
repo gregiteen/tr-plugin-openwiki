@@ -35,7 +35,7 @@ Composed commands: `total-recall composable-cli library --json`.
 - **mesh** v0.2.6 · active · `total-recall mesh` [file | status | view | nodes | doctor | ssh | exec | access | ping | leader | enroll | preauthkey | policy | probe | token | presence | dispatch | server | grants]: Control-server mesh administra
 - **okf** v0.1.1 · active · `total-recall okf` [status | validate | schemas | probe | export | import | lint | project]: Open Knowledge Framework schem
 - **openclaw** v0.1.0 · active · `total-recall openclaw` [status | sync | channels | skills | gateway]: OpenClaw agent runtime: gatewa
-- **openwiki** v0.1.6 · active · `total-recall openwiki` [status | hubs | ingest | bootstrap | probe | refresh]: Multi-repo knowledge graph and
+- **openwiki** v0.1.7 · active · `total-recall openwiki` [status | hubs | ingest | bootstrap | probe | refresh | watch | propagate]: Multi-repo knowledge graph and
 - **operator-alerts** v1.0.2 · active · `total-recall alerts` [send | test | config | log]: Operator alert dispatcher acro
 - **phone** v0.1.1 · active · `total-recall phone` [session | numbers | status | jobs | health | run | call | message | contact | voicemail | agent | settings | compliance]: Telephony, direct line invento
 - **phone-companion** v0.3.1 · active · `total-recall phone-companion` [status | download | start | notify]: Gro CRM mobile companion (http
