@@ -7,7 +7,7 @@
     "test": "node --test test/*.test.mjs"
   },
   "devDependencies": {
-    "total-recall-brain": "3.41.2"
+    "total-recall-brain": "3.41.3"
   },
   "license": "MIT",
   "files": [
@@ -17,6 +17,7 @@
     "LICENSE",
     "ui/",
     "src/",
+    "capability/",
     "templates/"
   ]
 }

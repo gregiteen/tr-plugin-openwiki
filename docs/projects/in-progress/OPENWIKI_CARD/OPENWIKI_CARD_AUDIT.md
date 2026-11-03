@@ -1,0 +1,107 @@
+# OPENWIKI_CARD — Audit
+
+> **Project Prefix**: `OPENWIKI_CARD`
+> **Kanban State**: 🏗️ In Progress
+> **Author**: Antigravity
+> **Date**: 2026-10-25
+> **Audit Status**: Complete
+> **Audited commit**: `650ffcb1daaf348398148caa81547500a4d22d0c`
+
+---
+
+## Process note
+None. Audit is written first before any subsequent documents or code modifications.
+
+## 1. Scope and method
+- **Request being audited for:** Eradicate legacy card template containing hardcoded mock hubs, terminal output text sinks (`#card-out`), unreferenced dashboard tokens, and raw CSS hex values. Replace with an authentic, purpose-built Knowledge Graph & Ingestion console.
+- **Repositories / paths in scope:** `/Users/gregoryiteen/github/tr-plugin-openwiki/ui/card.js`, `/Users/gregoryiteen/github/tr-plugin-openwiki/ui/DESIGN.md`, `/Users/gregoryiteen/github/tr-plugin-openwiki/test/`.
+- **Out of scope:** Core knowledge graph ingestion and page bootstrap logic (`src/ingest.mjs`, `src/bootstrap.mjs`).
+- **Audit method:** Full source reading, AST pattern search, CLI execution tests, and `record.mjs` validator analysis.
+
+## 2. Inventory
+| Area | Path | Size | Authored / generated | Tracked in git |
+|---|---|---|---|---|
+| Card Face | `ui/card.js` | 13.9 KB | Authored (legacy template) | Tracked |
+| Design Tokens | `ui/DESIGN.md` | 512 B | Authored | Tracked |
+| Plugin Manifest | `plugin.json` | 4.8 KB | Authored | Tracked |
+| Ingest Core | `src/ingest.mjs` | 7.9 KB | Authored | Tracked |
+| Test Suite | `test/openwiki.test.mjs` | 10.4 KB | Authored | Tracked |
+
+- **Entry points:** `cli.mjs` (CLI command), `ui/card.js` (Web Component `<tr-openwiki-card>`).
+- **Tracked but should not be:** None.
+
+## 3. Runtime surface
+### Routes / commands
+| Route or command | Method | Who can call it | File:line | Notes |
+|---|---|---|---|---|
+| `status` | CLI | Operator / UI | `cli.mjs:16` | Hub state and ingestion readiness |
+| `hubs` | CLI | Operator / UI | `cli.mjs:16` | Enumerate verified wiki hubs |
+| `ingest` | CLI | Operator / UI | `cli.mjs:16` | Ingest cross-repo documentation |
+| `bootstrap` | CLI | Operator / UI | `cli.mjs:16` | Bootstrap local wiki skeleton |
+
+### Scheduled jobs and background processes
+Ingestion cycles operate on operator demand.
+
+### Environment variables
+None required.
+
+## 4. Data and state
+| State | Location | Format | Writer | Personal data? | Deployed / synced? |
+|---|---|---|---|---|---|
+| OpenWiki Hubs | `openwiki/*.md` | Markdown | Ingest / Bootstrap | No | Git tracked |
+| Brain Memory | `.agent/skills/total-recall/` | UCW / SSSS | Ingest | No | Project memory |
+
+## 5. Integrations
+| Service | Account / credential | Where the credential comes from | Used at |
+|---|---|---|---|
+| None | N/A | Local git repository paths | Filesystem ingestion |
+
+## 6. Security and privacy
+- **Authentication:** Local CLI and host-mediated execution.
+- **Path Sanitization:** Rejects path traversal and refuses symlinks targeting outside directories.
+
+## 7. Standing-rule conflicts
+| Rule (source) | Conflict found | Evidence | Finding |
+|---|---|---|---|
+| `invariants-1933916a` (Zero mock state) | Hardcoded mock hubs array in constructor | `ui/card.js:16` | `A-001` |
+| `invariants-4f742f48` (Bespoke design) | Raw terminal stdout text sink (`#card-out`) | `ui/card.js:48,340` | `A-002` |
+| Design Tokens | 29 raw hex codes outside token declarations | `record.mjs` warning | `A-003` |
+| Motion Invariant | Missing `prefers-reduced-motion` media queries | `ui/card.js:90` | `A-004` |
+
+## 8. Quality baseline
+- **Host and command:** Mac mini (`darwin-arm64`), `npm test`.
+- **Result:** 13 tests pass, 0 fail.
+- **Record Validator:** 16 passed, 0 failed, 5 warnings (`A-001` through `A-004`).
+
+## 9. Debt and dead code
+The `#card-out` element is used as an untyped text dump, and constructor hardcodes a fixed array of 5 hub files instead of querying live repository facts.
+
+## 10. Deploy and operations
+- Shipped as standard Total Recall plugin package via npm (`tr-plugin-openwiki`).
+- Rebuilding card face has zero breaking impact on CLI commands.
+
+## 11. Content and product fit
+Card claims to be "Brain Dump Knowledge Graph" but renders hardcoded mock entries and a terminal dump instead of live knowledge hub trees and real-time ingestion status.
+
+## 12. Findings register
+| ID | Severity | Finding | Evidence | Impact | Recommendation | Disposition |
+|---|---|---|---|---|---|---|
+| A-001 | P0-critical | Hardcoded mock hubs array in constructor | `ui/card.js:16` | Violates no-mock-data rule | Fetch live hubs via `host.run('hubs')` | fix in this project |
+| A-002 | P0-critical | Raw terminal output box dumping CLI stdout | `ui/card.js:340` | Unusable text dump | Replace with structured Hub Tree Inspector | fix in this project |
+| A-003 | P1-high | 29 raw hex values outside token declarations | `record.mjs` | Inconsistent styling | Declare `--face-*` token block | fix in this project |
+| A-004 | P1-high | Missing reduced motion accessibility rules | `record.mjs` | Accessibility failure | Implement `prefers-reduced-motion` | fix in this project |
+
+## 13. Impact on the requested change
+Resolving findings A-001 through A-004 delivers a completely bespoke, highly functional knowledge graph console.
+
+## 14. Decisions
+| Question | Recommended default | Answer |
+|---|---|---|
+| What structured data should the card display? | Live verified documentation hubs, file sizes, line counts, and ingest triggers | Adopted |
+| How should ingestion be handled? | Interactive trigger with target path input and dry-run switch | Adopted |
+
+## Completion checklist
+- [x] Sections 1–14 filled
+- [x] Baseline tests run before any change (13/13 pass)
+- [x] Every finding has a severity and disposition
+- [x] `Audit Status` set to Complete on audited commit `650ffcb1daaf348398148caa81547500a4d22d0c`

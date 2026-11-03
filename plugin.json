@@ -70,18 +70,64 @@
       {
         "name": "status",
         "description": "Show which OpenWiki subcommands are implemented",
-        "effect": "read"
+        "effect": "read",
+        "output": "json",
+        "args": [
+          {
+            "name": "json",
+            "flag": "--json",
+            "label": "JSON output",
+            "type": "boolean"
+          }
+        ]
       },
       {
         "name": "hubs",
         "description": "List indexed OpenWiki hubs and page counts",
-        "effect": "read"
+        "effect": "read",
+        "output": "json",
+        "args": [
+          {
+            "name": "json",
+            "flag": "--json",
+            "label": "JSON output",
+            "type": "boolean"
+          }
+        ]
       },
       {
         "name": "ingest",
         "description": "Ingest markdown documentation into the semantic knowledge graph",
         "timeout_ms": 600000,
-        "effect": "write"
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "path",
+            "label": "OpenWiki path",
+            "type": "string",
+            "required": true,
+            "positional": true
+          },
+          {
+            "name": "dryRun",
+            "flag": "--dry-run",
+            "label": "Preview without writing",
+            "type": "boolean"
+          },
+          {
+            "name": "global",
+            "flag": "--global",
+            "label": "Target global brain",
+            "type": "boolean"
+          },
+          {
+            "name": "project",
+            "flag": "--project",
+            "label": "Target project brain",
+            "type": "boolean"
+          }
+        ]
       },
       {
         "name": "bootstrap",
@@ -119,13 +165,49 @@
       {
         "name": "probe",
         "description": "Run HTTP 200 health verification probe",
-        "effect": "read"
+        "effect": "read",
+        "output": "json",
+        "args": [
+          {
+            "name": "json",
+            "flag": "--json",
+            "label": "JSON output",
+            "type": "boolean"
+          }
+        ]
       },
       {
         "name": "refresh",
         "description": "Report which registered projects' generated OpenWiki pages are stale; --apply regenerates them (openwiki/ only)",
         "timeout_ms": 600000,
-        "effect": "write"
+        "effect": "write",
+        "output": "json",
+        "args": [
+          {
+            "name": "repo",
+            "flag": "--repo",
+            "label": "Target repository",
+            "type": "string"
+          },
+          {
+            "name": "apply",
+            "flag": "--apply",
+            "label": "Regenerate stale pages",
+            "type": "boolean"
+          },
+          {
+            "name": "force",
+            "flag": "--force",
+            "label": "Force regeneration",
+            "type": "boolean"
+          },
+          {
+            "name": "json",
+            "flag": "--json",
+            "label": "JSON output",
+            "type": "boolean"
+          }
+        ]
       }
     ]
   },
@@ -166,6 +248,17 @@
       "google-oauth2"
     ],
     "session_verification": true
+  },
+  "capability": {
+    "entry": "capability/index.mjs",
+    "description": "Standalone documentation hub discovery, wiki page auditing, and knowledge structure bootstrapping",
+    "dependencies": [],
+    "exports": [
+      "discoverWikiHubs",
+      "parseWikiHub",
+      "inspectWikiStaleness",
+      "bootstrapWikiPages"
+    ]
   },
   "status": {
     "command": "status",

@@ -1,0 +1,40 @@
+# OPENWIKI_CARD — PRD
+
+> **Project Prefix**: `OPENWIKI_CARD`
+> **Kanban State**: 🏗️ In Progress
+> **Author**: Antigravity
+> **Date**: 2026-10-25
+> **Based on audit**: `OPENWIKI_CARD_AUDIT.md` (Complete, `650ffcb1daaf348398148caa81547500a4d22d0c`)
+
+---
+
+## 1. Product Objective
+Rebuild `tr-openwiki-card` into a purpose-built Knowledge Graph & Ingestion console. Eliminate template artifacts including hardcoded mock hubs in constructor, terminal readout boxes (`#card-out`), unreferenced dashboard tokens, and raw CSS hex values identified in Audit findings A-001 through A-004.
+
+## 2. Target Operator Experience
+The developer or autonomous agent operator needs an interactive console for knowledge documentation:
+- What documentation hubs exist in the repository (`openwiki/*.md`)?
+- What are their line counts, sizes, and last modified dates?
+- Can documentation from other repositories be ingested directly into project memory?
+- Can the wiki skeleton be bootstrapped with verified structural checks?
+
+## 3. Functional Requirements
+### FR-1: Live Hub Tree Matrix
+- Eliminate hardcoded constructor mock hubs.
+- Query real repository hubs via `host.run('hubs', ['--json'])` or `host.run('status', ['--json'])`.
+- Render verified hub title, path, file size in bytes, and line count.
+
+### FR-2: Structured Ingest Controller
+- Replace raw `<pre id="card-out">` text dumps with a structured Ingestion Controller.
+- Provide source path input, dry-run toggle switch, and execution trigger.
+- Display structured ingestion results (pages scanned, facts created, errors).
+
+### FR-3: Bootstrap Action Deck
+- Provide one-click bootstrap trigger ensuring standard pages exist (`README.md`, `architecture.md`, `memory.md`, `secrets.md`, `software-factory.md`).
+- Display live verification indicators without overwriting authored content.
+
+## 4. Design & Compliance Constraints
+- **Zero Templates:** Every control is custom-crafted specifically for documentation management.
+- **Tokens Only:** Author `ui/DESIGN.md` declaring the `--face-*` custom property block, binding `--text-primary` and `--border`.
+- **Ergonomics & Motion:** Minimum 44px touch targets on interactive buttons and complete `prefers-reduced-motion` compliance.
+- **Copy Integrity:** Ensure zero sentences end with prepositions across all copy.

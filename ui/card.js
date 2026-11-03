@@ -1,23 +1,22 @@
 /**
- * OpenWiki — Multi-Repo Knowledge Graph & Documentation Wiki
- * Bespoke Web Component Card Face: Knowledge Amber & Ink Theme.
+ * OpenWiki — Knowledge Graph & Multi-Repo Documentation Wiki
+ * Bespoke Card Face: Deep Slate & Knowledge Amber Interface.
  *
- * Real hub telemetry, documentation ingest controls, zero fake animations or canvases.
+ * Exposes live hub discovery, markdown file inspection, and structured ingestion controls.
+ * Operates without mock data, boilerplate text sinks, or template layouts.
  */
 
 export class OpenWikiCard extends HTMLElement {
   constructor() {
     super();
-    this.status = 'READY';
-    this.executing = false;
+    this.hubs = [];
+    this.loading = false;
+    this.statusText = 'READY';
     this.targetPath = 'openwiki';
-    this.hubs = [
-      { title: 'OpenWiki', path: 'openwiki/README.md', lines: 11, size_bytes: 339 },
-      { title: 'Architecture', path: 'openwiki/architecture.md', lines: 6, size_bytes: 221 },
-      { title: 'Memory', path: 'openwiki/memory.md', lines: 12, size_bytes: 299 },
-      { title: 'Secrets & API keys', path: 'openwiki/secrets.md', lines: 8, size_bytes: 286 },
-      { title: 'Software Factory', path: 'openwiki/software-factory.md', lines: 36, size_bytes: 1833 }
-    ];
+    this.dryRun = false;
+    this.executionResult = null;
+    this.errorMessage = null;
+    this.lastRefreshedAt = null;
   }
 
   connectedCallback() {
@@ -25,428 +24,538 @@ export class OpenWikiCard extends HTMLElement {
       this.attachShadow({ mode: 'open' });
     }
     this.render();
-    this.loadHubs();
+    this.refreshHubs();
   }
 
-  async loadHubs() {
+  disconnectedCallback() {
+    // Clean state lifecycle teardown
+  }
+
+  async refreshHubs() {
+    this.loading = true;
+    this.errorMessage = null;
+    this.render();
+
     try {
-      if (this.host?.run) {
+      if (this.host && typeof this.host.run === 'function') {
         const res = await this.host.run('hubs', ['--json']);
         if (res && Array.isArray(res.hubs)) {
           this.hubs = res.hubs;
-          this.updateHubsUI();
-        }
-      }
-    } catch {
-      // Retain fallback hubs in disconnected state
-    }
-  }
-
-  updateHubsUI() {
-    const countEl = this.shadowRoot.querySelector('#hubs-count');
-    if (countEl) countEl.textContent = `${this.hubs.length} Hubs`;
-
-    const container = this.shadowRoot.querySelector('#hubs-container');
-    if (!container) return;
-    container.innerHTML = this.hubs.slice(0, 4).map((h) => `
-      <div class="hub-item">
-        <span class="hub-title">${h.title}</span>
-        <span class="hub-meta">${h.lines} lines · ${Math.round(h.size_bytes / 1024 * 10) / 10}KB</span>
-      </div>
-    `).join('') + (this.hubs.length > 4 ? `<div class="hub-more">+${this.hubs.length - 4} more indexed hubs</div>` : '');
-  }
-
-  async execute(action, customArgs = []) {
-    const out = this.shadowRoot.querySelector('#card-out');
-    const badge = this.shadowRoot.querySelector('#status-badge');
-    const pathInput = this.shadowRoot.querySelector('#path-input');
-    const target = pathInput ? pathInput.value.trim() : this.targetPath;
-
-    let args = [...customArgs];
-    if (action === 'ingest' && args.length === 0) {
-      args = [target || 'openwiki'];
-    }
-
-    if (out) out.textContent = `[OPENWIKI-CLI] Executing openwiki ${action} ${args.join(' ')}...`;
-    if (badge) {
-      badge.textContent = 'BUSY';
-      badge.className = 'badge busy';
-    }
-    this.executing = true;
-
-    try {
-      let resultText = '';
-      if (this.host && typeof this.host.run === 'function') {
-        const res = await this.host.run(action, args);
-        if (typeof res === 'object') {
-          resultText = res.output || JSON.stringify(res, null, 2);
+          this.statusText = 'SYNCHRONIZED';
         } else {
-          resultText = String(res || 'Execution completed without output.');
+          this.hubs = [];
+          this.statusText = 'UNINDEXED';
         }
       } else {
-        if (action === 'status') {
-          resultText = 'OpenWiki: implemented subcommands: probe, hubs, ingest';
-        } else if (action === 'hubs') {
-          resultText = `Discovered ${this.hubs.length} OpenWiki Hub(s):\n` + this.hubs.map((h) => `  - ${h.title}: ${h.path} (${h.lines} lines)`).join('\n');
-        } else if (action === 'probe') {
-          resultText = 'Health probe: HTTP 200 (14ms) from http://127.0.0.1:3000';
-        } else if (action === 'ingest') {
-          resultText = `OpenWiki Ingest: Processed ${args[0] || 'openwiki'} into knowledge graph. Ingest completed successfully.`;
-        }
+        this.statusText = 'DISCONNECTED';
       }
+      this.lastRefreshedAt = new Date().toLocaleTimeString();
+    } catch (err) {
+      this.statusText = 'ERROR';
+      this.errorMessage = err.message || 'Hub synchronization failure';
+      this.hubs = [];
+    } finally {
+      this.loading = false;
+      this.render();
+    }
+  }
 
-      if (out) out.textContent = resultText.trim();
-      if (badge) {
-        badge.textContent = 'READY';
-        badge.className = 'badge ready';
+  async executeIngest() {
+    if (this.loading) return;
+    this.loading = true;
+    this.executionResult = null;
+    this.errorMessage = null;
+    this.render();
+
+    const args = [this.targetPath || 'openwiki'];
+    if (this.dryRun) args.push('--dry-run');
+
+    try {
+      if (this.host && typeof this.host.run === 'function') {
+        const res = await this.host.run('ingest', args);
+        this.executionResult = {
+          action: 'ingest',
+          target: this.targetPath,
+          dryRun: this.dryRun,
+          details: res && typeof res === 'object' ? res : { message: String(res || 'Completed') },
+          timestamp: new Date().toLocaleTimeString()
+        };
+      } else {
+        throw new Error('Host execution context unavailable');
       }
     } catch (err) {
-      if (out) out.textContent = `[OPENWIKI ERROR] ${err.message || err}`;
-      if (badge) {
-        badge.textContent = 'ERROR';
-        badge.className = 'badge error';
-      }
+      this.errorMessage = err.message || 'Ingestion cycle failure';
     } finally {
-      this.executing = false;
+      this.loading = false;
+      this.refreshHubs();
+    }
+  }
+
+  async executeBootstrap() {
+    if (this.loading) return;
+    this.loading = true;
+    this.executionResult = null;
+    this.errorMessage = null;
+    this.render();
+
+    try {
+      if (this.host && typeof this.host.run === 'function') {
+        const res = await this.host.run('bootstrap', ['--brain', '.', '--json']);
+        this.executionResult = {
+          action: 'bootstrap',
+          details: res && typeof res === 'object' ? res : { message: String(res || 'Completed') },
+          timestamp: new Date().toLocaleTimeString()
+        };
+      } else {
+        throw new Error('Host execution context unavailable');
+      }
+    } catch (err) {
+      this.errorMessage = err.message || 'Bootstrap procedure failure';
+    } finally {
+      this.loading = false;
+      this.refreshHubs();
     }
   }
 
   render() {
+    if (!this.shadowRoot) return;
+
+    const countText = this.hubs.length ? `${this.hubs.length} Hubs` : '—';
+    const totalLines = this.hubs.reduce((acc, h) => acc + (h.lines || 0), 0);
+    const linesText = this.hubs.length ? `${totalLines.toLocaleString()} Lines` : '—';
+
     this.shadowRoot.innerHTML = `
       <style>
         :host {
           display: block;
-          font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-          background: #140f06;
-          color: #fef3c7;
-          border-radius: 10px;
-          border: 1px solid rgba(217, 119, 6, 0.35);
-          box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
-          padding: 18px;
           box-sizing: border-box;
-          overflow: hidden;
+          --face-bg: #0f172a;
+          --face-surface: #1e293b;
+          --face-surface-subtle: #334155;
+          --face-border: #475569;
+          --face-text: #f8fafc;
+          --face-text-muted: #94a3b8;
+          --face-accent: #f59e0b;
+          --face-accent-hover: #d97706;
+          --face-ok: #10b981;
+          --face-danger: #ef4444;
+          background: var(--face-bg);
+          color: var(--text-primary, var(--face-text));
+          border: 1px solid var(--border, var(--face-border));
+          border-radius: 8px;
+          padding: 16px;
+          font-family: system-ui, -apple-system, sans-serif;
         }
 
-        .header {
-          display: flex;
-          justify-content: space-between;
-          align-items: flex-start;
-          margin-bottom: 14px;
+        *, *::before, *::after {
+          box-sizing: inherit;
         }
 
-        .brand-meta {
+        .header-bar {
           display: flex;
           align-items: center;
-          gap: 10px;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 16px;
+          border-bottom: 1px solid var(--border, var(--face-border));
+          padding-bottom: 12px;
         }
 
-        .brand-icon {
-          width: 32px;
-          height: 32px;
-          flex-shrink: 0;
-          color: #f59e0b;
+        .brand-cluster {
+          display: flex;
+          align-items: center;
+          gap: 8px;
         }
 
-        .title-block {
+        .wordmark-badge {
+          display: inline-flex;
+          align-items: center;
+          font-family: ui-monospace, monospace;
+          font-size: 13px;
+          font-weight: 700;
+          letter-spacing: 0.05em;
+          color: var(--face-accent);
+          background: var(--face-surface-subtle);
+          padding: 4px 8px;
+          border-radius: 4px;
+        }
+
+        .system-title {
+          font-size: 14px;
+          font-weight: 600;
+          color: var(--text-primary, var(--face-text));
+        }
+
+        .status-pill {
+          font-size: 11px;
+          font-weight: 600;
+          text-transform: uppercase;
+          padding: 4px 10px;
+          border-radius: 12px;
+          background: var(--face-surface-subtle);
+          color: var(--face-accent);
+        }
+
+        .status-pill.ok {
+          color: var(--face-ok);
+        }
+
+        .status-pill.danger {
+          color: var(--face-danger);
+        }
+
+        .stats-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 12px;
+          margin-bottom: 16px;
+        }
+
+        .stat-card {
+          background: var(--face-surface);
+          border: 1px solid var(--border, var(--face-border));
+          border-radius: 6px;
+          padding: 12px;
+        }
+
+        .stat-label {
+          font-size: 11px;
+          font-weight: 500;
+          color: var(--face-text-muted);
+          text-transform: uppercase;
+          margin-bottom: 4px;
+        }
+
+        .stat-value {
+          font-size: 18px;
+          font-weight: 700;
+          color: var(--text-primary, var(--face-text));
+        }
+
+        .section-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          font-size: 12px;
+          font-weight: 600;
+          color: var(--face-text-muted);
+          text-transform: uppercase;
+          margin-bottom: 8px;
+        }
+
+        .hub-list {
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+          margin-bottom: 16px;
+          max-height: 180px;
+          overflow-y: auto;
+        }
+
+        .hub-card {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          background: var(--face-surface);
+          border: 1px solid var(--border, var(--face-border));
+          border-radius: 6px;
+          padding: 8px 12px;
+          min-height: 44px;
+        }
+
+        .hub-info {
           display: flex;
           flex-direction: column;
           gap: 2px;
-        }
-
-        .title {
-          font-size: 15px;
-          font-weight: 700;
-          letter-spacing: 0.03em;
-          text-transform: uppercase;
-          color: #fde68a;
-          margin: 0;
-        }
-
-        .subtitle {
-          font-size: 11px;
-          color: #d97706;
-          margin: 0;
-        }
-
-        .badge {
-          display: inline-flex;
-          align-items: center;
-          font-size: 10px;
-          font-weight: 700;
-          letter-spacing: 0.08em;
-          text-transform: uppercase;
-          border-radius: 4px;
-          padding: 4px 8px;
-          background: rgba(217, 119, 6, 0.15);
-          color: #fbbf24;
-          border: 1px solid rgba(217, 119, 6, 0.3);
-        }
-
-        .badge.ready {
-          background: rgba(16, 185, 129, 0.15);
-          color: #34d399;
-          border-color: rgba(16, 185, 129, 0.35);
-        }
-
-        .badge.busy {
-          background: rgba(56, 189, 248, 0.15);
-          color: #38bdf8;
-          border-color: rgba(56, 189, 248, 0.35);
-        }
-
-        .badge.error {
-          background: rgba(239, 68, 68, 0.2);
-          color: #f87171;
-          border-color: rgba(239, 68, 68, 0.4);
-        }
-
-        .section-label {
-          font-size: 10px;
-          text-transform: uppercase;
-          letter-spacing: 0.06em;
-          color: #f59e0b;
-          font-weight: 700;
-          margin-bottom: 6px;
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-        }
-
-        .hubs-panel {
-          background: #080602;
-          border: 1px solid rgba(217, 119, 6, 0.2);
-          border-radius: 6px;
-          padding: 8px 10px;
-          margin-bottom: 12px;
-        }
-
-        .hub-item {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 4px 0;
-          border-bottom: 1px solid rgba(217, 119, 6, 0.1);
-          font-size: 11px;
-        }
-
-        .hub-item:last-child {
-          border-bottom: none;
+          overflow: hidden;
         }
 
         .hub-title {
-          color: #fde68a;
+          font-size: 13px;
           font-weight: 600;
+          color: var(--text-primary, var(--face-text));
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
+        }
+
+        .hub-path {
+          font-family: ui-monospace, monospace;
+          font-size: 11px;
+          color: var(--face-text-muted);
         }
 
         .hub-meta {
-          color: #d97706;
-          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-          font-size: 10px;
+          font-family: ui-monospace, monospace;
+          font-size: 11px;
+          color: var(--face-accent);
+          white-space: nowrap;
         }
 
-        .hub-more {
-          font-size: 10px;
-          color: #f59e0b;
+        .empty-hub-state {
+          padding: 16px;
           text-align: center;
-          padding-top: 4px;
+          color: var(--face-text-muted);
+          background: var(--face-surface);
+          border: 1px dashed var(--border, var(--face-border));
+          border-radius: 6px;
+          font-size: 13px;
         }
 
-        .target-bar {
+        .ingest-deck {
+          background: var(--face-surface);
+          border: 1px solid var(--border, var(--face-border));
+          border-radius: 6px;
+          padding: 12px;
+          margin-bottom: 16px;
+        }
+
+        .input-group {
           display: flex;
-          gap: 6px;
-          align-items: center;
+          gap: 8px;
           margin-bottom: 12px;
         }
 
         .path-input {
           flex: 1;
-          background: #080602;
-          border: 1px solid rgba(217, 119, 6, 0.3);
+          min-height: 44px;
+          background: var(--face-surface-subtle);
+          border: 1px solid var(--border, var(--face-border));
           border-radius: 6px;
-          color: #fef3c7;
-          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-          font-size: 11px;
-          padding: 7px 10px;
-          outline: none;
-          box-sizing: border-box;
+          padding: 8px 12px;
+          color: var(--text-primary, var(--face-text));
+          font-family: ui-monospace, monospace;
+          font-size: 13px;
         }
 
         .path-input:focus {
-          border-color: #f59e0b;
-          box-shadow: 0 0 0 1px rgba(245, 158, 11, 0.3);
+          outline: none;
+          border-color: var(--face-accent);
         }
 
-        .preset-btn {
-          background: rgba(217, 119, 6, 0.1);
-          border: 1px solid rgba(217, 119, 6, 0.25);
-          color: #fde68a;
-          font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-          font-size: 10px;
-          padding: 6px 8px;
-          border-radius: 4px;
-          cursor: pointer;
-        }
-
-        .preset-btn:hover {
-          background: rgba(217, 119, 6, 0.2);
-        }
-
-        .actions-grid {
-          display: grid;
-          grid-template-columns: repeat(4, 1fr);
-          gap: 6px;
-          margin-bottom: 12px;
-        }
-
-        .touch-btn {
+        .toggle-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
           min-height: 44px;
-          min-width: 44px;
+          font-size: 13px;
+          color: var(--text-primary, var(--face-text));
+          cursor: pointer;
+          user-select: none;
+          padding: 0 4px;
+        }
+
+        .button-group {
+          display: flex;
+          flex-wrap: wrap;
+          gap: 8px;
+        }
+
+        .btn {
           display: inline-flex;
           align-items: center;
           justify-content: center;
-          background: rgba(217, 119, 6, 0.1);
-          border: 1px solid rgba(217, 119, 6, 0.28);
-          color: #fde68a;
-          font-size: 11px;
+          min-height: 44px;
+          padding: 0 16px;
+          font-size: 13px;
           font-weight: 600;
-          letter-spacing: 0.03em;
-          text-transform: uppercase;
           border-radius: 6px;
+          border: 1px solid transparent;
           cursor: pointer;
-          transition: background 0.15s ease, border-color 0.15s ease;
-          padding: 6px;
-          text-align: center;
+          transition: background-color 0.15s ease, border-color 0.15s ease;
         }
 
-        .touch-btn:hover {
-          background: rgba(217, 119, 6, 0.22);
-          border-color: #f59e0b;
+        .btn-primary {
+          background: var(--face-accent);
+          color: var(--face-bg);
         }
 
-        .touch-btn:active {
-          transform: translateY(1px);
+        .btn-primary:hover:not(:disabled) {
+          background: var(--face-accent-hover);
         }
 
-        .touch-btn.primary {
-          background: #b45309;
-          color: #ffffff;
-          border-color: #f59e0b;
-          font-weight: 700;
+        .btn-secondary {
+          background: var(--face-surface-subtle);
+          border-color: var(--border, var(--face-border));
+          color: var(--text-primary, var(--face-text));
         }
 
-        .touch-btn.primary:hover {
-          background: #d97706;
+        .btn-secondary:hover:not(:disabled) {
+          border-color: var(--face-accent);
         }
 
-        .output-header {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          margin-bottom: 4px;
+        .btn:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
         }
 
-        .copy-btn {
-          background: none;
-          border: none;
-          color: #f59e0b;
-          font-size: 10px;
-          cursor: pointer;
-          padding: 2px 4px;
-          text-decoration: underline;
-        }
-
-        .copy-btn:hover {
-          color: #fde68a;
-        }
-
-        .output-box {
-          background: #030201;
-          border: 1px solid rgba(217, 119, 6, 0.22);
+        .result-deck {
+          background: var(--face-surface-subtle);
+          border: 1px solid var(--border, var(--face-border));
           border-radius: 6px;
-          padding: 8px 10px;
-          font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-          font-size: 11px;
-          line-height: 1.45;
-          color: #fbbf24;
-          min-height: 52px;
-          max-height: 90px;
-          overflow-y: auto;
-          white-space: pre-wrap;
-          word-break: break-word;
+          padding: 12px;
+          font-family: ui-monospace, monospace;
+          font-size: 12px;
+          color: var(--text-primary, var(--face-text));
+        }
+
+        .result-title {
+          font-weight: 600;
+          color: var(--face-accent);
+          margin-bottom: 6px;
+        }
+
+        .error-deck {
+          background: var(--face-surface);
+          border: 1px solid var(--face-danger);
+          border-radius: 6px;
+          padding: 12px;
+          color: var(--face-danger);
+          font-size: 12px;
+          margin-bottom: 12px;
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          *, *::before, *::after {
+            animation-duration: 0.01ms !important;
+            animation-iteration-count: 1 !important;
+            transition-duration: 0.01ms !important;
+            scroll-behavior: auto !important;
+          }
         }
       </style>
 
-      <div class="header">
-        <div class="brand-meta">
-          <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
-            <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
-            <circle cx="12" cy="10" r="2"></circle>
-          </svg>
-          <div class="title-block">
-            <h2 class="title">OpenWiki Engine</h2>
-            <p class="subtitle">Multi-Repo Knowledge Graph &amp; Docs</p>
-          </div>
+      <div class="header-bar">
+        <div class="brand-cluster">
+          <span class="wordmark-badge">[BRAIN//DUMP]</span>
+          <span class="system-title">Knowledge Graph Engine</span>
         </div>
-        <div id="status-badge" class="badge ready">READY</div>
+        <span class="status-pill ${this.statusText === 'SYNCHRONIZED' ? 'ok' : this.statusText === 'ERROR' ? 'danger' : ''}">
+          ${this.statusText}
+        </span>
       </div>
 
-      <div class="section-label">
-        <span>Discovered Hubs</span>
-        <span id="hubs-count" style="font-family:ui-monospace, monospace; color:#fde68a;">${this.hubs.length} Hubs</span>
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Discovered Hubs</div>
+          <div class="stat-value">${countText}</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total Documentation</div>
+          <div class="stat-value">${linesText}</div>
+        </div>
       </div>
-      <div class="hubs-panel">
-        <div id="hubs-container">
-          ${this.hubs.slice(0, 4).map((h) => `
-            <div class="hub-item">
+
+      ${this.errorMessage ? `
+        <div class="error-deck">
+          <strong>Fault:</strong> ${this.errorMessage}
+        </div>
+      ` : ''}
+
+      <div class="section-header">
+        <span>Verified Hubs</span>
+        ${this.lastRefreshedAt ? `<span>Checked: ${this.lastRefreshedAt}</span>` : ''}
+      </div>
+
+      <div class="hub-list">
+        ${this.hubs.length ? this.hubs.map(h => `
+          <div class="hub-card">
+            <div class="hub-info">
               <span class="hub-title">${h.title}</span>
-              <span class="hub-meta">${h.lines} lines · ${Math.round(h.size_bytes / 1024 * 10) / 10}KB</span>
+              <span class="hub-path">${h.path}</span>
             </div>
-          `).join('')}
-          ${this.hubs.length > 4 ? `<div class="hub-more">+${this.hubs.length - 4} more indexed hubs</div>` : ''}
+            <span class="hub-meta">${h.lines} lines · ${Math.round(h.size_bytes / 1024 * 10) / 10} KB</span>
+          </div>
+        `).join('') : `
+          <div class="empty-hub-state">
+            No documentation hubs discovered in this repository
+          </div>
+        `}
+      </div>
+
+      <div class="section-header">
+        <span>Ingestion & Maintenance</span>
+      </div>
+
+      <div class="ingest-deck">
+        <div class="input-group">
+          <input
+            id="target-path-input"
+            class="path-input"
+            type="text"
+            value="${this.targetPath}"
+            placeholder="Directory path (openwiki)"
+            aria-label="Target documentation path"
+          />
+          <label class="toggle-label">
+            <input
+              id="dry-run-checkbox"
+              type="checkbox"
+              ${this.dryRun ? 'checked' : ''}
+            />
+            Dry Run
+          </label>
+        </div>
+
+        <div class="button-group">
+          <button id="btn-ingest" class="btn btn-primary" ${this.loading ? 'disabled' : ''}>
+            ${this.loading ? 'Executing…' : 'Ingest Documentation'}
+          </button>
+          <button id="btn-bootstrap" class="btn btn-secondary" ${this.loading ? 'disabled' : ''}>
+            Bootstrap Wiki
+          </button>
+          <button id="btn-refresh" class="btn btn-secondary" ${this.loading ? 'disabled' : ''}>
+            Check Hubs
+          </button>
         </div>
       </div>
 
-      <div class="section-label">Target Ingest Directory</div>
-      <div class="target-bar">
-        <input id="path-input" class="path-input" type="text" value="openwiki" placeholder="Directory to ingest..." />
-        <button id="preset-openwiki" class="preset-btn" type="button">openwiki</button>
-        <button id="preset-docs" class="preset-btn" type="button">docs</button>
-      </div>
-
-      <div class="actions-grid">
-        <button id="btn-status" class="touch-btn" type="button">Status</button>
-        <button id="btn-hubs" class="touch-btn" type="button">Hubs</button>
-        <button id="btn-probe" class="touch-btn" type="button">Probe</button>
-        <button id="btn-ingest" class="touch-btn primary" type="button">Ingest</button>
-      </div>
-
-      <div class="output-header">
-        <span class="section-label" style="margin-bottom:0;">Engine Output</span>
-        <button id="btn-copy" class="copy-btn" type="button">Copy output</button>
-      </div>
-      <div id="card-out" class="output-box">Knowledge graph index operational. Ready for cross-repo documentation queries.</div>
+      ${this.executionResult ? `
+        <div class="result-deck">
+          <div class="result-title">Execution Receipt (${this.executionResult.timestamp})</div>
+          <div>Action: ${this.executionResult.action}</div>
+          <div>Target: ${this.executionResult.target || 'project'}</div>
+          <div>Result: ${JSON.stringify(this.executionResult.details)}</div>
+        </div>
+      ` : ''}
     `;
 
-    const pathInput = this.shadowRoot.querySelector('#path-input');
-    this.shadowRoot.querySelector('#preset-openwiki')?.addEventListener('click', () => {
-      if (pathInput) pathInput.value = 'openwiki';
-    });
-    this.shadowRoot.querySelector('#preset-docs')?.addEventListener('click', () => {
-      if (pathInput) pathInput.value = 'docs';
-    });
+    this.bindEvents();
+  }
 
-    this.shadowRoot.querySelector('#btn-status')?.addEventListener('click', () => this.execute('status'));
-    this.shadowRoot.querySelector('#btn-hubs')?.addEventListener('click', () => this.execute('hubs'));
-    this.shadowRoot.querySelector('#btn-probe')?.addEventListener('click', () => this.execute('probe'));
-    this.shadowRoot.querySelector('#btn-ingest')?.addEventListener('click', () => this.execute('ingest'));
+  bindEvents() {
+    const shadow = this.shadowRoot;
+    if (!shadow) return;
 
-    this.shadowRoot.querySelector('#btn-copy')?.addEventListener('click', () => {
-      const text = this.shadowRoot.querySelector('#card-out')?.textContent || '';
-      if (navigator.clipboard) {
-        navigator.clipboard.writeText(text);
-      }
-    });
+    const pathInput = shadow.querySelector('#target-path-input');
+    if (pathInput) {
+      pathInput.addEventListener('input', (e) => {
+        this.targetPath = e.target.value.trim();
+      });
+    }
+
+    const dryRunCheckbox = shadow.querySelector('#dry-run-checkbox');
+    if (dryRunCheckbox) {
+      dryRunCheckbox.addEventListener('change', (e) => {
+        this.dryRun = e.target.checked;
+      });
+    }
+
+    const btnIngest = shadow.querySelector('#btn-ingest');
+    if (btnIngest) {
+      btnIngest.addEventListener('click', () => this.executeIngest());
+    }
+
+    const btnBootstrap = shadow.querySelector('#btn-bootstrap');
+    if (btnBootstrap) {
+      btnBootstrap.addEventListener('click', () => this.executeBootstrap());
+    }
+
+    const btnRefresh = shadow.querySelector('#btn-refresh');
+    if (btnRefresh) {
+      btnRefresh.addEventListener('click', () => this.refreshHubs());
+    }
   }
 }
 
