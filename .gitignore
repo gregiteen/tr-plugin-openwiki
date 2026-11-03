@@ -8,6 +8,11 @@ INSTRUCTIONS.md
 AGENTS.md
 GEMINI.md
 
+# OpenWiki internal run state
+openwiki/.run.json
+openwiki/.page-manifest.json
+openwiki/.claims/
+
 # Total Recall secrets projections
 .env
 .env.local

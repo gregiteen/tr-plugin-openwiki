@@ -35,7 +35,7 @@ Composed commands: `total-recall composable-cli library --json`.
 - **mesh** v0.2.6 · active · `total-recall mesh` [file | status | view | nodes | doctor | ssh | exec | access | ping | leader | enroll | preauthkey | policy | probe | token | presence | dispatch | server | grants]: Control-server mesh administra
 - **okf** v0.1.1 · active · `total-recall okf` [status | validate | schemas | probe | export | import | lint | project]: Open Knowledge Framework schem
 - **openclaw** v0.1.0 · active · `total-recall openclaw` [status | sync | channels | skills | gateway]: OpenClaw agent runtime: gatewa
-- **openwiki** v0.1.7 · active · `total-recall openwiki` [status | hubs | ingest | bootstrap | probe | refresh | watch | propagate]: Multi-repo knowledge graph and
+- **openwiki** v0.1.7 · active · `total-recall openwiki` [status | hubs | ingest | bootstrap | probe | refresh | watch | propagate | config]: Multi-repo knowledge graph and
 - **operator-alerts** v1.0.2 · active · `total-recall alerts` [send | test | config | log]: Operator alert dispatcher acro
 - **phone** v0.1.1 · active · `total-recall phone` [session | numbers | status | jobs | health | run | call | message | contact | voicemail | agent | settings | compliance]: Telephony, direct line invento
 - **phone-companion** v0.3.1 · active · `total-recall phone-companion` [status | download | start | notify]: Gro CRM mobile companion (http
@@ -84,6 +84,12 @@ DO NOT SKIP THIS. Run Total Recall CLI help and context first before doing anyth
 ### Gemini CLI is deprecated; Google's agent harness is Antigravity CLI (agy). [anti-patterns-778528f0]
 
 Gemini CLI is deprecated; Google's agent harness is Antigravity CLI (agy). Remove deprecated gemini harness adapters and use agy exclusively for Google's coding harness.
+
+---
+
+### Commercial plugins require Stripe billing and zero wholesale vendor exposure [commercial-plugins-stripe-and-zero-vendor-exposure]
+
+Commercial plugins (domains, phone, text) must integrate with Stripe (tr-plugin-stripe) for customer payments/billing and must never expose underlying wholesale stack names (Vercel, Telnyx, Mailcow, SMTP2GO, Asterisk, Phonon, WebRTC) in customer-facing UI, CLI output, manifests, or branding.
 
 ---
 
@@ -158,6 +164,12 @@ NEVER ask Greg for a credential before searching the one store: 'total-recall au
 ### Never use GitHub Actions [never-use-github-actions]
 
 Never use GitHub Actions, in any repository, for any purpose: no workflow files, no CI pipelines, no automated triggers on push or pull request. Gates and deploys stay manual — the Mac mini runs scripts/remote-gates.sh directly, and releases go through scripts/gro-ops.py stage/verify/activate over ssh. Verified 2026-10-17: removed 25 workflow files and dependabot.yml from dsh-private, including the 12 that fired automatically on push, pull_request, schedule, issues or workflow_run and sent notification email.
+
+---
+
+### Plugins are the substrate; agents integrate and maintain providers [plugins-are-substrate-agents-integrate-providers]
+
+Our turnkey commercial plugins sold on our managed infrastructure are Domains & Mail (domains), Phone & Text (phone), and standalone Text (text). For BYOK plugins (e.g., deploy, image-generator), never hardcode vendor adapters: build the substrate and let agents integrate/update providers.
 
 ---
 

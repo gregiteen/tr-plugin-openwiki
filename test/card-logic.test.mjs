@@ -26,4 +26,13 @@ test('openwiki card face defines element and contains zero template artifacts or
   assert.ok(source.includes('ingest-deck'), 'Includes structured ingestion controller deck');
   assert.ok(source.includes('prefers-reduced-motion'), 'Includes reduced motion styling');
   assert.ok(source.includes('min-height: 44px'), 'Includes 44px minimum touch targets');
+
+  // Verify multi-screen navigation and configuration deck
+  assert.ok(source.includes("static get screens()"), 'Declares static screens getter');
+  assert.ok(source.includes("id: 'config'"), 'Declares config screen');
+  assert.ok(source.includes("id: 'refresh'"), 'Declares refresh screen');
+  assert.ok(source.includes("id: 'upstream'"), 'Declares upstream screen');
+  assert.ok(source.includes("config-deck"), 'Includes config deck');
+  assert.ok(source.includes("preset-chip"), 'Includes recommended model preset chips');
+  assert.ok(source.includes("auth-notice-card"), 'Includes Total Recall auth secret integration notice');
 });

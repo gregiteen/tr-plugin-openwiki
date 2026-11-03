@@ -4,7 +4,8 @@
   "type": "module",
   "description": "Multi-repo knowledge graph and documentation wiki engine for Total Recall",
   "scripts": {
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "ssss": "ssss"
   },
   "devDependencies": {
     "total-recall-brain": "3.41.3"
@@ -19,5 +20,9 @@
     "src/",
     "capability/",
     "templates/"
-  ]
+  ],
+  "dependencies": {
+    "@gregiteen/ssss-cli": "0.14.3",
+    "openwiki": "^0.7.3"
+  }
 }

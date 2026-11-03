@@ -34,12 +34,23 @@ function gitStub({ commits = 3, head = 'abc123', lastChange = '2026-01-01T00:00:
   };
 }
 
-test('a repository with no generated pages is skipped, never given some', t => {
+test('a repository with no generated pages is initialized with --init', t => {
   const p = project(t, { wiki: false });
   assert.equal(hasWiki(p.root), false);
-  const result = refreshProject(p, { key: 'k', run: gitStub() });
-  assert.equal(result.action, 'skipped');
-  assert.equal(fs.existsSync(path.join(p.root, 'openwiki')), false);
+  const calls = [];
+  const run = (bin, argv) => {
+    if (bin === 'git') return gitStub()(bin, argv);
+    calls.push({ bin, argv });
+    fs.mkdirSync(path.join(p.root, 'openwiki'), { recursive: true });
+    fs.writeFileSync(path.join(p.root, 'openwiki', 'overview.md'), '# Overview\n');
+    fs.writeFileSync(path.join(p.root, 'openwiki', '.last-update.json'), JSON.stringify({ updatedAt: '2026-11-03T00:00:00.000Z' }));
+    return { status: 0, stdout: '', stderr: '', error: null };
+  };
+  const result = refreshProject(p, { key: 'k', run, binary: 'openwiki' });
+  assert.equal(result.action, 'initialized');
+  assert.equal(hasWiki(p.root), true);
+  assert.ok(calls.some(c => c.argv.includes('--init')));
+  assert.ok(calls.some(c => c.argv.includes('--modelId')));
 });
 
 test('pages carrying no marker are stale', t => {
@@ -120,7 +131,7 @@ test('a missing generator is reported, never silently skipped', t => {
   const saved = os.homedir;
   os.homedir = () => empty; // no npx cache, so resolution genuinely fails
   t.after(() => { os.homedir = saved; });
-  const result = refreshProject(p, { key: 'k', run });
+  const result = refreshProject(p, { key: 'k', run, pluginRoot: empty });
   assert.equal(result.action, 'failed');
   assert.match(result.reason, /no openwiki generator available/);
 });
@@ -193,21 +204,23 @@ test('a cached npx install is preferred over re-resolving through the network', 
   const cached = path.join(binDir, 'openwiki');
   fs.writeFileSync(cached, '#!/bin/sh\n');
 
+  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-nocache-'));
+  t.after(() => fs.rmSync(empty, { recursive: true, force: true }));
+
   const run = (bin, argv) => (bin === 'which' ? { status: 1, stdout: '', error: null } : { status: 1, stdout: '', error: null });
-  const resolved = resolveGenerator({ run, home });
+  const resolved = resolveGenerator({ run, home, pluginRoot: empty });
   assert.equal(resolved.command, cached);
   assert.equal(resolved.via, 'npx cache');
 
   // With no cache and no PATH entry, npx is still offered, but labelled as the
   // network path so a timeout is attributable.
-  const empty = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-nocache-'));
-  t.after(() => fs.rmSync(empty, { recursive: true, force: true }));
   // `which openwiki` must fail while `which npx` succeeds, or this resolves as PATH.
   const viaNpx = resolveGenerator({
     run: (bin, argv) => (bin === 'which' && argv[0] === 'npx'
       ? { status: 0, stdout: '/usr/bin/npx\n', error: null }
       : { status: 1, stdout: '', error: null }),
     home: empty,
+    pluginRoot: empty,
   });
   assert.match(viaNpx.via, /network/);
 });
