@@ -24,8 +24,8 @@ function tempConfig(t) {
 
 test('default configuration uses cheap OpenRouter model routing', () => {
   assert.equal(DEFAULT_OPENWIKI_CONFIG.provider, 'openrouter');
-  assert.equal(DEFAULT_OPENWIKI_CONFIG.model, 'deepseek/deepseek-v4.1-flash');
-  assert.equal(DEFAULT_OPENWIKI_CONFIG.fallback_model, 'qwen/qwen-2.5-coder-32b-instruct');
+  assert.equal(DEFAULT_OPENWIKI_CONFIG.model, 'deepseek/deepseek-chat');
+  assert.equal(DEFAULT_OPENWIKI_CONFIG.fallback_model, 'deepseek/deepseek-chat');
   assert.equal(DEFAULT_OPENWIKI_CONFIG.max_tokens, 4096);
   assert.equal(DEFAULT_OPENWIKI_CONFIG.timeout_ms, 300000);
 });

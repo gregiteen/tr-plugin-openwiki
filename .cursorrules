@@ -1,6 +1,6 @@
 <!-- BEGIN INJECTED ACTIVE DIRECTIVES: do not edit by hand; rebuilt by total-recall surface -->
 ## TOTAL RECALL CLI — USE IT FOR EVERYTHING (run `total-recall <command> --help` before guessing)
-- Built-in commands: `app` · `init` · `setup` · `start` · `startup` · `deploy` · `doctor` · `backup` · `dream` · `lint` · `daemon` · `restore` · `upgrade` · `update` · `friction` · `chat` · `status` · `remember` · `forget` · `edit` · `recall` · `context` · `preflight` · `tr-preflight` · `context-stats` · `rules` · `search` · `research` · `proposals` · `proposal` · `task` · `share` · `generate-pat` · `key` · `keys` · `pat` · `hash-password` · `reset-password` · `compile` · `rebuild` · `snapshot` · `migrate` · `backfill` · `ingest` · `import` · `connect` · `sync` · `relay` · `uninstall` · `map` · `brain` · `config` · `skill` · `project-id` · `api` · `brief` · `group` · `groups` · `help` · `collab` · `command` · `export` · `harness` · `watch` · `agent` · `agents` · `new` · `plugin` · `plugins` · `scaffold` · `scaffold-plugin`
+- Built-in commands: `app` · `init` · `setup` · `start` · `startup` · `deploy` · `doctor` · `backup` · `dream` · `lint` · `daemon` · `restore` · `upgrade` · `update` · `release` · `friction` · `chat` · `status` · `remember` · `forget` · `edit` · `recall` · `context` · `compact` · `preflight` · `tr-preflight` · `context-stats` · `rules` · `search` · `research` · `proposals` · `proposal` · `task` · `share` · `generate-pat` · `key` · `keys` · `pat` · `hash-password` · `reset-password` · `compile` · `rebuild` · `snapshot` · `migrate` · `backfill` · `ingest` · `import` · `connect` · `sync` · `relay` · `uninstall` · `map` · `brain` · `config` · `skill` · `project-id` · `api` · `brief` · `group` · `groups` · `help` · `collab` · `command` · `export` · `harness` · `watch` · `agent` · `agents` · `new` · `plugin` · `plugins` · `scaffold` · `scaffold-plugin`
 - Memory: `context "<task>" --action <a>` · `recall "<q>" --local` · `remember <category> "<text>" --global|--project` · `edit <slug>` · `compile` · `brief` · `status` / `doctor`
 - CREDENTIALS GO THROUGH THE AUTH PLUGIN ONLY (Total Recall has no native secrets store; never hand-roll curl/sed/ssh for keys): `auth secret list|get <K>|set <K> --stdin|rotate <K> --stdin|--from-clipboard [--remote <t>]|rotate-auto <K>|rotation-due|shared|meta|catalog|audit|diff-env|export-env`; remote targets: `auth secret remote add|list|deploy <t> [--keys a,b] [--dry-run]`. The store follows `TR_SECRETS_BRAIN`.
 - Auth: `auth status|audit|key list|issue|revoke|password set --stdin|passkey|google status`
@@ -28,14 +28,14 @@ Composed commands: `total-recall composable-cli library --json`.
 - **dsh** v1.1.2 · active · `total-recall dsh` [status | sessions | tools | models | model | plugins]: DeepSeek Harness (DSH) integra
 - **embeddings** v0.1.0 · active · `total-recall embeddings` [status | models | pull | benchmark | coverage]: Local embedding model manageme
 - **git-sentinel** v1.1.2 · active · `total-recall git-sentinel` [audit | diff]: Worktree hygiene, branch inspe
-- **hermes** v0.2.0 · active · `total-recall hermes` [status | dispatch | gateway | skills | plugins | tools | model | config | auth]: Hermes Agent runtime: monitor
+- **hermes** v0.2.0 · active · `total-recall hermes` [status | setup | repair | dispatch | gateway | skills | plugins | tools | model | config | auth]: Hermes Agent runtime: monitor
 - **image-generator** v0.1.2 · active · `total-recall image-generator` [generate | job | jobs | cancel | models | providers | status | describe | image | delete | pin | unpin | pins | provider]: Generate images through any co
 - **maps** v0.1.2 · active · `total-recall maps` [status | geocode | reverse | places | route | probe | token]: Location and mapping tools for
 - **marketing** v0.1.0 · active · `total-recall marketing` [status | brand | lint | seo-audit | links | campaigns]: Brand vision, copy compliance
 - **mesh** v0.2.6 · active · `total-recall mesh` [file | status | view | nodes | doctor | ssh | exec | access | ping | leader | enroll | preauthkey | policy | probe | token | presence | dispatch | server | grants]: Control-server mesh administra
 - **okf** v0.1.1 · active · `total-recall okf` [status | validate | schemas | probe | export | import | lint | project]: Open Knowledge Framework schem
 - **openclaw** v0.1.0 · active · `total-recall openclaw` [status | sync | channels | skills | gateway]: OpenClaw agent runtime: gatewa
-- **openwiki** v0.1.7 · active · `total-recall openwiki` [status | hubs | ingest | bootstrap | probe | refresh | watch | propagate | config]: Multi-repo knowledge graph and
+- **openwiki** v0.1.7 · active · `total-recall openwiki` [status | hubs | ingest | bootstrap | probe | refresh | auto-refresh | watch | propagate | config]: Multi-repo knowledge graph and
 - **operator-alerts** v1.0.2 · active · `total-recall alerts` [send | test | config | log]: Operator alert dispatcher acro
 - **phone** v0.1.1 · active · `total-recall phone` [session | numbers | status | jobs | health | run | call | message | contact | voicemail | agent | settings | compliance]: Telephony, direct line invento
 - **phone-companion** v0.3.1 · active · `total-recall phone-companion` [status | download | start | notify]: Gro CRM mobile companion (http
@@ -73,7 +73,7 @@ Inspect all core capabilities, installed plugins, and commands.
 
 2. RUN TOTAL RECALL CONTEXT BEFORE ACTING:
 `total-recall context "task description" --action <actions>`
-Read the complete returned capsule and require ready:true. Unknown rule applicability is conservatively required. If it exits 2, stop: the required set exceeds its budget; inspect overflow and explicitly raise the budget or curate applicability before action.
+Read the returned capsule and require ready:true. Rules of unknown applicability are required. Over budget it compacts; every listed rule still applies: expand one with `total-recall compact "task" --expand <slug>` before relying on it. If it exits 2, retry with the required_budget it reports.
 
 Total Recall is the agent's working memory, toolset, and single source of truth across all decisions. Refresh at every changed task, action or project, and after a memory/skill edit. Do not infer applicability from semantic similarity. CLI retrieval is local and works without the server. Skills have compact entrypoints; load only relevant references. Canonical vault writes use the validated CLI.
 
@@ -175,11 +175,7 @@ Our turnkey commercial plugins sold on our managed infrastructure are Domains & 
 
 ### Push only when Greg tells you to [push-only-on-request]
 
-Never push without Greg explicitly telling you to. Pushing and deploying cost money and are gated on his word, not on your judgment: wait for an explicit instruction to push, and never push proactively, preemptively, or "to be helpful" at the end of a task. When the work is committed and ready, stop and ask.
-
-When Greg DOES tell you to push, push EVERYTHING in that repository — the entire working tree, every dirty file, not just the files you happened to touch. Stage all changes including generated files, config, lockfiles, agent surfaces, and files created by other tools or by other agents. Commit them and push to the remote. Never leave unpushed commits or a dirty working tree behind in a repo you were told to push, and never omit pre-existing modifications on the reasoning that they were not yours.
-
-Scope: only the repositories Greg names or that are part of the current task. Never sweep unrelated repositories on the machine. The same approval gate applies to deploys, releases and any action that spends money.
+Never push unless Greg says to. When he says push, push EVERYTHING in that repo: every dirty file, whoever changed it, always. Never push part of a repo, never propose or ask about narrowing it. Only the repo he means: never any other repo, even one touched in the same task. Deploys and spending need his separate word.
 
 ---
 
@@ -366,6 +362,18 @@ Reading the mandatory Total Recall and SSSS skills is enforced by the fail-close
 ### Latency claims for authenticated endpoints must be measured through the authenticated path (npm... [invariants-80fa1905]
 
 Latency claims for authenticated endpoints must be measured through the authenticated path (npm run jsn -- <cmd> for JSN). An unauthenticated curl returning 401 in ~0.1s measures nothing and must never be reported as the endpoint's latency. Verified 2026-10-29: 'public /api/jsn/today 11.06s' was a 401, while the real authenticated call is 2.2-3.0s.
+
+---
+
+### Never prune or delete ~/.hermes/installs on any host: each directory holds a live Hermes... [invariants-a8c9028a]
+
+Never prune or delete ~/.hermes/installs on any host: each directory holds a live Hermes install's committed dependency environment, not a finished workspace. A running gateway hides the loss until its next restart, then crash-loops. host-prune.sh did this on 2026-11-01 and hermes-gateway looped 5,000 times after the 2026-11-04 reboot. Repair with total-recall hermes repair.
+
+---
+
+### Hermes keys come only from the auth plugin through 'auth secret export-env', limited to... [invariants-c12a3f0b]
+
+Hermes keys come only from the auth plugin through 'auth secret export-env', limited to OPENROUTER_API_KEY, TELEGRAM_BOT_TOKEN and TELEGRAM_ALLOWED_USERS. Never sweep *_API_KEY or *_TOKEN into ~/.hermes/.env: that copied UltraChat's production Anthropic key and the server OpenAI key into Hermes on 2026-11-04. 'total-recall hermes setup' wires a machine (keys, fail-closed context gate, skills, SOUL.md rule, gateway key projection on start); 'hermes status' exits 1 on any gap and 'hermes dispatch' refuses an unwired machine.
 
 ---
 

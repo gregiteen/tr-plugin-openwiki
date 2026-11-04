@@ -8,7 +8,7 @@
     "ssss": "ssss"
   },
   "devDependencies": {
-    "total-recall-brain": "3.41.3"
+    "total-recall-brain": "3.41.4"
   },
   "license": "MIT",
   "files": [
@@ -18,11 +18,14 @@
     "LICENSE",
     "ui/",
     "src/",
+    "vendor/",
     "capability/",
     "templates/"
   ],
   "dependencies": {
-    "@gregiteen/ssss-cli": "0.14.3",
-    "openwiki": "^0.7.3"
+    "@gregiteen/ssss-cli": "0.14.4"
+  },
+  "overrides": {
+    "@ssss/cli": "npm:@gregiteen/ssss-cli@0.14.4"
   }
 }

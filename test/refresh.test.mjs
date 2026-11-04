@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { hasWiki, isDue, readProjects, refreshProject, resolveGenerator, resolveKey, staleness } from '../src/refresh.mjs';
 
@@ -14,6 +15,7 @@ import { hasWiki, isDue, readProjects, refreshProject, resolveGenerator, resolve
 function project(t, { wiki = true, generatedAt = '2025-01-01T00:00:00.000Z' } = {}) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-refresh-'));
   t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  fs.mkdirSync(path.join(root, '.git'), { recursive: true });
   if (wiki) {
     fs.mkdirSync(path.join(root, 'openwiki'), { recursive: true });
     fs.writeFileSync(path.join(root, 'openwiki', 'architecture.md'), '# Architecture\n');
@@ -223,4 +225,12 @@ test('a cached npx install is preferred over re-resolving through the network', 
     pluginRoot: empty,
   });
   assert.match(viaNpx.via, /network/);
+});
+
+test('resolveGenerator discovers bundled vendor/openwiki.mjs', () => {
+  const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const res = resolveGenerator({ pluginRoot: root });
+  assert.equal(res.via, 'bundled plugin generator');
+  assert.equal(res.command, process.execPath);
+  assert.ok(res.args[0].endsWith(path.join('vendor', 'openwiki.mjs')));
 });
