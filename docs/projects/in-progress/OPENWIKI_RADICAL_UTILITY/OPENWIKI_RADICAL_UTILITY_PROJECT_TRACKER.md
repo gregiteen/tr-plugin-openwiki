@@ -1,0 +1,98 @@
+> **Moved here 2026-11-05 from Total Recall core** (Greg: plugin work lives in the plugin's repository). The record it came from is `total-recall/docs/projects/archived/consolidated-into-total-recall-launch-plan/OPENWIKI_RADICAL_UTILITY`. Core dependencies are tracked in `total-recall/docs/projects/in-progress/TOTAL_RECALL_LAUNCH_PLAN`.
+
+# OpenWiki Radical Utility: Next-Gen CLI & UI Card — Project Tracker
+
+> **Project Prefix**: `OPENWIKI_RADICAL_UTILITY`  
+> **Kanban State**: In Progress (reopened 2026-11-05; see close-out)  
+> **Date Started**: 2026-11-04  
+> **Date Completed**: 2026-11-04  
+> **Author**: Antigravity  
+> **Based on Audit & Plan**: `OPENWIKI_RADICAL_UTILITY_AUDIT.md`  
+
+---
+
+## 1. Workstream Status
+
+| Workstream | Priority | Owner | Status | Details |
+| :--- | :--- | :--- | :--- | :--- |
+| **WS1: All-Vaults & Mesh Execution Engine** | P0 | Antigravity | Complete | Multi-vault reader (`project-registry.json` + global) and dynamic mesh router using `total-recall mesh` (zero hardcoded user configs/IPs). |
+| **WS2: Core CLI Radically Useful Commands** | P0 | Antigravity | Complete | Implemented `search`, `graph`, `token`, `lint`, and `generate` subcommands with multi-vault & mesh flags across all 113+ hubs. |
+| **WS3: Bespoke Multi-Screen UI Card** | P0 | Antigravity | Complete | Interactive 9-screen custom web component with reader, topology visualizer, mesh & all-vaults switcher, and auth vault. Zero emojis, >=44px touch targets. |
+| **WS4: Unit Tests & Verification** | P0 | Antigravity | Complete | Test suites in `test/radical-utility.test.mjs`; 52/52 tests pass (100%). |
+| **WS5: Scaffold & Brain Synchronization** | P0 | Antigravity | Complete | Synced to `scaffold/` and `~/.agent`, 262 pinned files verified with 0 drift via `sync-scaffold-plugins.mjs`. |
+
+---
+
+## 2. Checklist
+
+- [x] **WS1: All-Vaults & Mesh Execution Engine**
+  - [x] Implement `src/mesh-vaults.mjs`: dynamically discovers all registered project vaults, global vault, and mesh nodes via `mesh status` (`self: true`).
+  - [x] Support `--all-vaults` across search, hubs, graph, and linting.
+  - [x] Support `--node <node>` and dynamic mesh execution without hardcoded user configs.
+- [x] **WS2: Core CLI Radically Useful Commands**
+  - [x] Implement `src/search.mjs` with snippet highlighting, term scoring, and cross-vault indexing.
+  - [x] Implement `src/graph.mjs` with Mermaid, JSON, and DOT output formats.
+  - [x] Implement `src/token.mjs` connecting to `total-recall auth secret`.
+  - [x] Implement `src/lint.mjs` validating links across all hubs and computing health scores.
+  - [x] Implement `src/generate.mjs` wrapping the bundled generator with real-time feedback.
+  - [x] Register all verbs in `cli.mjs` and update `plugin.json` manifest.
+- [x] **WS3: Bespoke Multi-Screen UI Card**
+  - [x] Author `ui/card.js` with:
+    - [x] Screen 1: `hubs` (Hubs Explorer & Live Markdown Reader)
+    - [x] Screen 2: `search` (Evidence Search across All Vaults & Mesh)
+    - [x] Screen 3: `graph` (Interactive SVG Knowledge Topology Graph)
+    - [x] Screen 4: `generate` (Targeted Generator & Mesh Fleet Dispatcher)
+    - [x] Screen 5: `refresh` (Fleet Staleness Evaluator)
+    - [x] Screen 6: `token` (Engine Settings & Auth Vault Panel per invariants-473efe83)
+    - [x] Screen 7: `lint` (Wiki Link Health & Dead Reference Inspector)
+    - [x] Screen 8: `upstream` (Surveillance & Propagate)
+    - [x] Screen 9: `config` (Model Presets & Token Bounds)
+    - [x] Vault & Mesh Scope Switcher header control.
+- [x] **WS4: Unit Tests & Verification**
+  - [x] Add unit tests for `search`, `graph`, `token`, `lint`, and `discoverLocalVaults`.
+  - [x] Add UI card tests asserting 9 screens, scope switcher, SVG crest, zero emojis, and >=44px touch targets.
+  - [x] Run full test suite and assert 100% pass (52/52 passed).
+- [x] **WS5: Scaffold & Brain Synchronization**
+  - [x] Sync changes to `scaffold/` and `~/.agent`.
+  - [x] Pin checksums via `node scripts/sync-scaffold-plugins.mjs` (262 pinned files, 0 drift).
+  - [x] Verify live execution via `total-recall openwiki search "vault" --limit 3`.
+
+---
+
+## Transferred from Total Recall core, 2026-11-05: close-out
+
+This tracker read Complete, but the PRD asks for more than shipped. Checked 2026-11-05 against `total-recall openwiki --help` and `src/lint.mjs`:
+
+- [ ] KR 1.1: `openwiki query <question>` does not exist. Only `search` shipped.
+- [ ] KR 1.5: `openwiki lint --fix` does not exist.
+- [ ] KR 1.2: `openwiki generate --focus` does not exist.
+- [ ] Inspect the 9-screen card live in the host at phone and desktop widths. Tests alone back the current claim.
+- [ ] Reconcile `src/mesh-vaults.mjs` and the 9 screens with the Architecture, which still describes 6.
+
+Kanban state returned to In Progress until these close.
+
+## 3. Action Log
+
+### TASK-CONTEXT-01 (TC-R1–TC-R4)
+
+- [x] Audit existing retrieval and owner boundaries; record actual Mini baseline (53/53, exit 0).
+- [ ] Implement native task-context provider and matching CLI declaration.
+- [ ] Verify relevant source vicinity, freshness/provenance, containment and bounded composition.
+- [ ] Record focused and owner test results; preserve earlier close-out obligations.
+- [ ] Repair A-004 manifest parity for implemented search/graph/generate/token/lint operations (TC-R5).
+
+### Historical and current actions
+
+- `2026-11-04T03:06:00-07:00` — **Antigravity**: Initialized project `OPENWIKI_RADICAL_UTILITY`. Authored AUDIT, PRD, ARCHITECTURE, and DEVELOPMENT_PLAN.
+- `2026-11-04T03:08:00-07:00` — **Antigravity**: Implemented `src/mesh-vaults.mjs` dynamically querying `total-recall mesh status` to inspect mesh peers and detect local node (`self: true`) with zero hardcoded user configs, IPs, or hostnames.
+- `2026-11-04T03:09:00-07:00` — **Antigravity**: Implemented `src/search.mjs` (cross-vault evidence passage search), `src/graph.mjs` (Mermaid/DOT/JSON topology extraction), `src/token.mjs` (auth secrets store integration), `src/lint.mjs` (link hygiene and health score audit), and `src/generate.mjs` (targeted on-demand wiki generator).
+- `2026-11-04T03:11:00-07:00` — **Antigravity**: Wired all new subcommands into `cli.mjs` and `plugin.json`. Verified all 13 subcommands via `total-recall openwiki status`.
+- `2026-11-04T03:14:00-07:00` — **Antigravity**: Authored bespoke multi-screen `ui/card.js` with live markdown document reader, interactive SVG topology visualizer, live evidence search, auth vault token manager, and scope switcher (`Current Workspace` vs `All Vaults`).
+- `2026-11-04T03:15:00-07:00` — **Antigravity**: Authored `test/radical-utility.test.mjs`. Ran test suite in `tr-plugin-openwiki`: 52 of 52 tests pass (100%).
+- `2026-11-04T03:16:00-07:00` — **Antigravity**: Synced plugin to `scaffold/` and `~/.agent`. Executed `sync-scaffold-plugins.mjs`: 0 drift across 262 pinned files. Verified live global CLI execution across all vaults (113 hubs discovered in milliseconds).
+- `2026-11-04T03:19:00-07:00` — **Antigravity**: Configured daemon automated scheduled background refresh task (`*/30 * * * *`, command `auto-refresh`, 10-minute timeout) in `plugin.json` and implemented `auto-refresh` in `cli.mjs`.
+- `2026-11-04T03:20:00-07:00` — **Antigravity**: Root-caused and resolved vendor bundle skills discovery path error (`../../skills` ENOENT when run in isolation) by packaging openwiki vendor skills into `vendor/skills` and adding resilient discovery handling in `vendor/openwiki.mjs`.
+- `2026-11-04T03:21:00-07:00` — **Antigravity**: Added unit tests in `test/radical-utility.test.mjs`; 53/53 tests pass (100%). Synced to scaffold and brain; 264 pinned files verified with 0 drift via `sync-scaffold-plugins.mjs --check`. Registered scheduled task verified via `total-recall plugin info openwiki`.
+- `2026-11-05T01:20Z` — Claude Opus 5.5 (Claude Code, Mac mini): Moved `OPENWIKI_RADICAL_UTILITY` here from Total Recall core and recorded close-out items. Plan documents only; no source changed.
+- `2026-11-05T03:49Z` — Codex acceptance_plan_audit: Read all five owner documents and retrieval/graph/freshness sources; verified 9 live workspace hubs, due generation (2 commits since), local semantic vault availability and absence of a repository-wide source vector index. Updated AUDIT → PRD → ARCHITECTURE → DEVELOPMENT_PLAN → PROJECT_TRACKER for TASK-CONTEXT-01 before source changes. Owner baseline `npm test`: 53/53, actual exit 0 (`/tmp/task-context-openwiki-baseline-20261105.log`); core baseline 48/48 supplied by root (`/tmp/task-context-baseline-20261105.log`).
+- `2026-11-05T04:03Z` — Codex acceptance_plan_audit: Found existing CLI/manifest disagreement for five implemented operations. Root directed repair in this pass; recorded A-004 and TC-R5 sequentially in all five owner documents before changing command declarations. No unsupported planned operation is claimed.
