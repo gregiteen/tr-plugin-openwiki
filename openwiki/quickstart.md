@@ -3,9 +3,6 @@ type: guide
 title: Quickstart
 description: A guide to getting started with OpenWiki, including essential commands and repository navigation.
 tags: [getting-started, documentation, wiki]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-04T22:32:15.625Z
 sources:
   - id: openwiki-source-23775c3de52f3ab95a13cb8b
     resource: repo://README.md
