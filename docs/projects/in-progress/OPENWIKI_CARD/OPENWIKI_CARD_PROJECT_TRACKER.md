@@ -70,6 +70,10 @@ Goal: Verify live visual rendering on dark dashboard and obtain release approval
 
 ---
 
+## Capability acceptance
+
+- [ ] Retain card work; gate acceptance on the [installed owner CLI](../OPENWIKI_RADICAL_UTILITY/OPENWIKI_RADICAL_UTILITY_PROJECT_TRACKER.md#capability-and-cli-gate).
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -82,3 +86,5 @@ Goal: Verify live visual rendering on dark dashboard and obtain release approval
 | 2026-10-25T19:04Z | Antigravity | Authored `ui/DESIGN.md` and rebuilt `ui/card.js` with live Hub Tree Matrix, Ingestion Deck, and `--face-*` token block | 18 passed, 0 failed, 0 card warnings | `record.mjs` log |
 | 2026-10-25T19:05Z | Antigravity | Added unit test `test/card-logic.test.mjs` and verified full test suite | 14/14 tests pass | `npm test` output |
 | 2026-11-03T03:47Z | Antigravity | Rebuilt bespoke `ui/card.js`, extracted `capability/index.mjs` and `capability/BRICK.md`, updated `plugin.json` typed CLI arguments and capability manifest declaration | 30/30 unit tests pass, 25/25 record checks pass with 0 warnings | `npm test` and `record.mjs` output |
+| 2026-11-05T12:43Z | Antigravity | Audited live CLI integration: status/hubs, verified 3 authentic workspace hubs (`README.md`, `architecture.md`, `index.md`), 57/57 unit tests passing | Live openwiki card renders authentic workspace hub graph and ingestion controls | `npm test` (57/57 passed) |
+| 2026-11-05T22:30:26Z | Codex | Reconciled capability-first owner requirements | Linked existing card scope to installed capability verification | [Audit](OPENWIKI_CARD_AUDIT.md) |

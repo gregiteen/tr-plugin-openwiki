@@ -8,6 +8,8 @@
 
 ---
 
+Accept hub search, bootstrap and ingestion controls after the same operations pass the installed CLI gate in [Radical Utility](../OPENWIKI_RADICAL_UTILITY/OPENWIKI_RADICAL_UTILITY_PROJECT_TRACKER.md#capability-and-cli-gate). Preserve the existing card scope and show honest missing, stale and partial observations.
+
 ## 1. Product Objective
 Rebuild `tr-openwiki-card` into a purpose-built Knowledge Graph & Ingestion console. Eliminate template artifacts including hardcoded mock hubs in constructor, terminal readout boxes (`#card-out`), unreferenced dashboard tokens, and raw CSS hex values identified in Audit findings A-001 through A-004.
 

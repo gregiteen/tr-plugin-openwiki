@@ -54,7 +54,18 @@ The workstreams read complete, but that rests on uncommitted fork work. Checked 
 
 The fsync change this project recorded in core (`src/server/invoke-write-child.mjs`) is tracked in the launch plan as FSYNC-01.
 
+## Capability acceptance
+
+- [ ] Close A-001/A-002: verify reproducible fork build and headless artifact help/generation; exit 0 with Ink stderr is a failure.
+
 ## 3. Action Log
+
+### FLEET-01 owner execution
+
+- [x] Repair native headless help through an owner-held source overlay and rebuild receipt.
+- [x] Verify real native help/error subprocess contracts in clean HOME.
+- [x] Prevent workflow creation before generator launch and verify preservation of existing project files.
+- [ ] Keep A-001 committed-fork provenance, generation/readback and installed/fleet gates open; fork/global/core writes are outside authorization.
 
 - `2026-11-04T00:38:00-07:00` — **Antigravity**: Initialized project `OPENWIKI_FORK_AND_BUNDLE`, completed audit, PRD, architecture, and development plan. Prototyped esbuild bundling and `node:sqlite` shim with 100% success.
 - `2026-11-04T00:40:00-07:00` — **Antigravity**: Implemented `scripts/bundle.mjs` in `/Users/gregoryiteen/github/openwiki`. Tested bundle generation (16.65 MB standalone executable ESM bundle). Verified standalone help menu with zero external node_modules.
@@ -64,3 +75,6 @@ The fsync change this project recorded in core (`src/server/invoke-write-child.m
 - `2026-11-04T00:45:00-07:00` — **Antigravity**: Verified `total-recall openwiki refresh` resolves `vendor/openwiki.mjs` via `bundled plugin generator` on both scaffold and brain installations. Zero network or npx invocations needed.
 - `2026-11-04T00:58:00-07:00` — **Antigravity**: Resolved observed breakage in `src/server/invoke-write-child.mjs` where Node.js Permission Model disabled `fs.fsync`/`fs.fsyncSync` APIs during restricted SSSS fact mutations. Bypassed permission-disabled fsync; verified 100% pass rate in `invoke.spec.mjs` (68/68) and `invoke.integration.spec.mjs` (9/9).
 - `2026-11-05T01:20Z` — Claude Opus 5.5 (Claude Code, Mac mini): Moved `OPENWIKI_FORK_AND_BUNDLE` here from Total Recall core and recorded close-out items. Plan documents only; no source changed.
+- `2026-11-05T22:30:26Z` — Codex: Fork bundler still untracked; non-TTY help emits Ink error and exits zero; package-level generator gate remains open. Added the current capability acceptance in this project.
+- `2026-11-05` — Codex FLEET-01: Reproduced native help exit 0 with raw-mode error on stdout in a disposable non-TTY child. Audited existing fork entry and bundler read-only; planned source overlay and official Ink/Node/esbuild behavior before owner source edits. Existing fork and card work preserved.
+- `2026-11-05T23:47Z` — Codex, Mac mini. The 0.1.9 owner bundle reproduced byte-for-byte in `vendor/build.mjs --check` with artifact SHA-256 `b19f254e53c336800aa76443bf41e63addfac7daaa2c9b5d87411babbf152b86`. All 64 owner tests passed, including native help/error without a terminal or provider and prevention of workflow generation. The recorded fork tree still has uncommitted inputs. Live generation and committed-fork reconstruction remain open.

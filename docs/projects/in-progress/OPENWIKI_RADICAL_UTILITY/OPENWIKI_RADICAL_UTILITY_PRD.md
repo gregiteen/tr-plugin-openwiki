@@ -8,7 +8,15 @@
 
 ---
 
+## Capability and CLI acceptance
+
+For the default plugin gate, a clean installed CLI must show what can actually be read from the chosen workspace and what is missing, stale or unavailable. Prove local bootstrap, evidence retrieval, lint and explicit ingest/readback separately from generator, mesh and schedules. Keep the proposed question query, lint fix and focused generation marked pending until exposed and verified. Card acceptance uses the same owner results; a rendered screen or responsive upstream endpoint cannot establish a generated or indexed wiki.
+
+Provider credential acceptance (OW-A4) requires Auth-owned status, verified stdin-only setup, and truthful missing/invalid results. Command-line arguments and logs must never carry credential values.
+
 ## 1. Problem Statement
+
+FLEET-01 requires the package suite to pass without an operator HOME. Vault-discovery acceptance must create its own global vault and project registry and also prove an absent vault. Keep all broader OW-A1–OW-A4 and card acceptance obligations open unless separately verified.
 
 OpenWiki is the central knowledge graph and documentation wiki engine for Total Recall. While the engine has been bundled into a self-contained zero-dependency ESM binary, its daily operator utility is constrained:
 1. Operators cannot query or search across generated wikis from the terminal or UI.
@@ -81,3 +89,5 @@ OpenWiki is the central knowledge graph and documentation wiki engine for Total 
 - **TC-R3** Report actual lexical ranking, wiki generation/freshness and coverage. Generated hubs plus explicitly linked current source are not an all-repository semantic index. Core composes these results with semantic vault memory and mandatory rules under one measured wire budget.
 - **TC-R4** Verify late-file matching, relevant link vicinity, stale/unknown generation, changed/deleted source, path escapes, CLI parity and plugin discovery. Existing project close-out obligations remain open.
 - **TC-R5** Repair existing manifest parity for implemented `search`, `graph`, `generate`, `token` and `lint` commands using their actual flags/effects; verify the manifest against the executable command router. Do not declare unsupported `query`, `lint --fix` or `generate --focus` behavior.
+- **TC-R6** Prefer task-relevant seed lines and linked current evidence. Report interrupted or unverified generation separately from a completed projection. A generic navigation hit cannot pull unrelated pages into task context.
+- **TC-R7** Search nested workspace wiki pages within the provider's read limits and select their body text. Report the actual page count and resolve explicit local repository references to current source bytes.

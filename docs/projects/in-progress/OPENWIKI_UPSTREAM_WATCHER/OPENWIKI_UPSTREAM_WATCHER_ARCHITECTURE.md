@@ -7,7 +7,11 @@
 
 ---
 
+Upstream release observation, alert-owner receipt and per-project propagation receipt are separate inputs to the CLI status. Persist a sent record only after the alert owner reports success; propagate partial failure through the host without discarding individual project outcomes.
+
 ## 1. System Overview
+
+FLEET-01 adds checked alert-owner subprocess results and explicit accepted-channel validation before persisting announcement state. Watch orchestration aggregates every requested outcome into `ok`; the CLI maps that to `process.exitCode`. Propagation retains per-project failures, awaits refresh results and advances successful version/time only on a complete outcome. Tests inject boundaries and run the executable CLI in disposable state; injected receipts are never evidence of live delivery.
 
 The Upstream Watcher establishes an autonomous synchronization pipeline between the upstream open-source OpenWiki package (`langchain-ai/openwiki`) and local registered projects.
 

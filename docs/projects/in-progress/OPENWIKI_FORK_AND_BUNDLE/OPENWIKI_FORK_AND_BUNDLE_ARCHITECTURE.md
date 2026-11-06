@@ -8,7 +8,13 @@
 
 ---
 
+Treat the host CLI, native vendored generator, and capability-only brick as separate interfaces. The native child returns bounded stderr and a true exit status; the owner verifies the generated marker/files before reporting success. Keep fork source identity and build hash with the shipped owner artifact.
+
 ## 1. Architectural Overview
+
+FLEET-01 keeps an owner build script with explicit fork-source and installed esbuild paths. It loads the fork entry through a bounded, checked source overlay: import existing `getHelpText`, handle help without Ink, preserve native parsing/errors and interactive execution. Reuse the existing bundler's SQLite/devtools/version shims. Record source input hashes, dependency lock identity, tool version and output hash alongside the artifact; do not write into the fork or install dependencies. Existing skill discovery adjustments must survive the rebuild.
+
+The build overlay also removes workflow creation at the shared native setup boundary used by both entry points. Require that bundle on initialization and remove the driver's after-the-fact file deletion. The host retains daemon scheduling.
 
 ```mermaid
 flowchart TD

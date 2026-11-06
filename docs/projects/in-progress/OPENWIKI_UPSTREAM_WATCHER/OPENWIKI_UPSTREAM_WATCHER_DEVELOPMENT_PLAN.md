@@ -7,7 +7,11 @@
 
 ---
 
+Close watcher A-001/A-002 before accepting the upstream screen: verify unavailable upstream, rejected dispatcher and partially failed propagation. Exercise check-only and dry-run scope, then record selected-node execution on an authorized test target.
+
 ## Phase 1: Pure Capability Brick Extensions
+
+FLEET-01: reproduce thrown/rejected/malformed alert results and failed/partial propagation; validate accepted owner receipts, aggregate watcher results and retain successful-state boundaries. Cover missing selected repo, registry/key errors, check-only conflicts, async refresh results and real CLI nonzero exits with isolated boundary fixtures. Run focused watcher tests and the package suite; leave live sends, generation and selected-node receipts open.
 Goal: Implement zero-dependency version comparison and propagation planning logic in `capability/index.mjs`.
 
 - Task 1.1: Implement `compareSemanticVersions(current, target)` in `capability/index.mjs`.

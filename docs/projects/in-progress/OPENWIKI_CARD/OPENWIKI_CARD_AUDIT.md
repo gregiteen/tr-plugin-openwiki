@@ -5,12 +5,14 @@
 > **Author**: Antigravity
 > **Date**: 2026-10-25
 > **Audit Status**: Complete
-> **Audited commit**: `650ffcb1daaf348398148caa81547500a4d22d0c`
+> **Audited commit**: 650ffcb1daaf348398148caa81547500a4d22d0c
 
 ---
 
 ## Process note
 None. Audit is written first before any subsequent documents or code modifications.
+
+The November 5 owner re-audit is in [Radical Utility](../OPENWIKI_RADICAL_UTILITY/OPENWIKI_RADICAL_UTILITY_AUDIT.md#capability-and-cli-audit--2026-11-05). The current isolated suite found a global-vault assumption, and the native generator's non-TTY help emitted an error despite exit 0. Historical card results below do not certify the capability.
 
 ## 1. Scope and method
 - **Request being audited for:** Eradicate legacy card template containing hardcoded mock hubs, terminal output text sinks (`#card-out`), unreferenced dashboard tokens, and raw CSS hex values. Replace with an authentic, purpose-built Knowledge Graph & Ingestion console.

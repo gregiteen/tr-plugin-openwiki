@@ -9,7 +9,22 @@
 
 ---
 
+## Capability and CLI audit — 2026-11-05
+
+Mac mini working-tree snapshot based on `56ad946`, including in-flight context changes. Isolated `npm test` exited 1: `test/radical-utility.test.mjs:17–22` expects an ambient global vault. `src/mesh-vaults.mjs:22–38` correctly omits a missing vault; the test must create its own home/registry data and assert both present and absent cases. The working-tree host child returned help (exit 0); the native `vendor/openwiki.mjs --help` emitted an Ink raw-mode error in a non-TTY child and still exited 0. Exit alone is insufficient for generator readiness.
+
+- **OW-A1:** Distinguish local discovery, search, graph, lint and task evidence from optional mesh scope and write operations. Verify missing or unreadable scope explicitly; do not report an empty fleet when discovery fails. `query`, `lint --fix` and `generate --focus` remain open, as recorded below.
+- **OW-A2:** Actual `plugin vendor` into a disposable project copied five brick files plus the receipt. The capability imported and ran local discovery with both `PATH` and `TOTAL_RECALL_BIN` unavailable. This proves the reduced brick loads, not that the full generator, host CLI, indexing or scheduling is ready.
+- **OW-A3:** The checked-in native generator still needs a reproducible fork artifact and a noninteractive generation/readback acceptance under [the bundle project](../OPENWIKI_FORK_AND_BUNDLE/OPENWIKI_FORK_AND_BUNDLE_PROJECT_TRACKER.md). The [upstream watcher](../OPENWIKI_UPSTREAM_WATCHER/OPENWIKI_UPSTREAM_WATCHER_PROJECT_TRACKER.md) has a separate selected-node outcome to prove. [Upstream OpenWiki](https://github.com/langchain-ai/openwiki) was checked November 5; upstream help and source are reference, not proof of the vendored fork.
+- **OW-A4:** `cli.mjs:320–333,694` accepts and advertises positional credential values; `src/token.mjs:36–44` can label an ambient key as configured. Remove argv custody and verify Auth-owned presence, stdin-only setup and redacted diagnostics through the installed CLI and settings panel.
+
 ## 1. Executive Summary
+
+### FLEET-01 owner implementation audit — 2026-11-05
+
+Operator authorization is limited to this checkout, backend/CLI repairs and isolated Mac mini tests. Preserve cards and existing edits; no delegation, commit, push, deploy, global install, credential changes, paid calls or sends. Fresh-HOME `npm test` reproduced 56/57 passing, exit 1: only the ambient global-vault assertion failed. Replace that assertion with real disposable HOME/registry fixtures for present and absent vaults; production discovery does not need a behavior change.
+
+Shared `total-recall context`, `recall --local`, `remember --project`, `startup check`, owner help and quality commands fail while importing Auth configuration: `Unlock auth to read the encrypted credential store`. Source inspection confirms core eagerly calls Auth `runtimeConfiguration`; no credential mutation or cross-owner repair is authorized. The supplied ready capsule remains the task context; canonical memory recording and installed-host gates remain open. Current node is `Gregorys-Mac-mini.local`, Node `v25.9.0`.
 
 The OpenWiki plugin (`tr-plugin-openwiki`) provides a multi-repository knowledge graph and documentation wiki engine for Total Recall. In the preceding phase, OpenWiki was successfully forked (`gregiteen/openwiki`) and compiled into a standalone, zero-C++-addon 16.65 MB ESM executable (`vendor/openwiki.mjs`), resolving all native build dependencies via Node 22 native `node:sqlite`.
 
@@ -113,6 +128,9 @@ Per-task evidence should include useful architecture/ownership context and the r
 | A-002 | P1 | Search prefixes can lose relevant text and source freshness is not attached to excerpts | `src/search.mjs:73–91` | Return bounded source-backed passages with provenance |
 | A-003 | P1 | Wiki pages are not an all-source semantic index | `src/mesh-vaults.mjs`, `src/search.mjs` | State exact coverage and lexical ranking; follow only relevant explicit references |
 | A-004 | P1 | Implemented search/graph/generate/token/lint operations are absent from the manifest command library | `cli.mjs` IMPLEMENTED table versus `plugin.json` | Declare actual typed arguments/effects and test parity in this pass |
+| A-005 | P1 | A partial generation marker can be interpreted as current. Substring-only navigation hits can surface a broken generated link. The search loop also skips the line following each hit, so filtering weak hits after search can miss a stronger adjacent anchor. | Mini capsule at 18:51 UTC, `.last-update.json` interrupted marker, `src/search.mjs`, initial owner suite 56/57 at 19:03 UTC | Use exact task terms without suppressing adjacent anchors. Treat partial generation as unverified and expand only task-relevant seed references. |
+
+| A-006 | P1 | Task search scanned 3 top-level hubs while 10 workspace Markdown pages were present. It ranked generated YAML source metadata ahead of body content. | Owner CLI probe after 57/57 tests, `src/mesh-vaults.mjs`, `src/search.mjs` | Read nested workspace pages within explicit limits and exclude frontmatter from task anchors and excerpts. |
 
 ### Impact on the requested change
 Implement TASK-CONTEXT-R1–R3 through this plugin's provider while core composes all active providers under one measured wire budget. Preserve the existing search and generation behavior.

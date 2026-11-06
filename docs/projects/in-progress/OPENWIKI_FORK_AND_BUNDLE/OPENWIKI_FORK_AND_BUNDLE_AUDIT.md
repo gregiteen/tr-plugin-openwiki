@@ -4,11 +4,46 @@
 **Target Repository**: `/Users/gregoryiteen/github/openwiki` & `/Users/gregoryiteen/github/tr-plugin-openwiki` & `/Users/gregoryiteen/github/total-recall`  
 **Date**: 2026-11-04T00:38:00-07:00  
 **Author**: Antigravity  
-**Status**: Completed  
+**Status**: In Progress
+> **Audit Status**: Complete
+> **Audited commit**: 56ad946 (owner working tree; fork at aa2eaec plus changes)
 
 ---
 
 ## 1. Executive Summary
+
+### November 5 capability re-audit
+
+**Scope and method / inventory:** Reviewed the fork's working tree, owner bundle, loader, package and prior checks. `git ls-files scripts/bundle.mjs` in the fork returns nothing; the file is untracked and the fork's package and ingestion implementation are modified.
+
+**Runtime surface / data and state:** The plugin resolves the packaged generator for `refresh`/`generate`. The generator writes wiki projections in the selected worktree; explicit ingestion and canonical memory use the host owner.
+
+**Integrations / security and privacy:** [Upstream OpenWiki](https://github.com/langchain-ai/openwiki) documents a distinct noninteractive path. Scope any provider-enabled run to a disposable repo and Auth-owned credential; never bundle provider configuration, local stores or environment files.
+
+**Quality baseline:** Owner namespace help exits 0. In a non-TTY child, `node vendor/openwiki.mjs --help` prints an Ink raw-mode error but exits 0. Owner `npm test` in a fresh HOME fails the legacy global-vault assumption. The reduced capability-only brick was independently vendored and loaded with no host CLI; it does not exercise this generator.
+
+**Standing-rule conflicts / debt and dead code:** The earlier help/refresh evidence does not prove a reproducible artifact, and false-success exits are possible. Require an output/readback check independent of exit code and tty behavior.
+
+**Deploy and operations / content and product fit:** Verify an artifact built from pinned sources, package contents and hash, headless run and private-state exclusions before synchronizing the default host copy. A registry lookup for the generator is different from a configured generation provider call.
+
+**Findings register:**
+
+| ID | Priority | Evidence and disposition |
+| --- | --- | --- |
+| A-001 | P1 | Fork bundler is untracked at `aa2eaec`; record a reproducible source and build receipt here. |
+| A-002 | P1 | Vendored help reports a non-TTY failure with exit 0; prove headless help/generation, explicit failure and output readback here. |
+
+**Impact on the requested change / decisions:** Keep the vendored-generator work in this project; the card and reduced brick remain independent acceptance surfaces. The snapshot establishes the gap; it does not require a production generation run.
+
+### Historical intake
+
+### FLEET-01 owner implementation audit — 2026-11-05
+
+Disposable-HOME, piped `node vendor/openwiki.mjs --help` reproduced exit 0 with Ink's raw-mode error on stdout instead of usable help. The fork already exports `getHelpText()` but routes help through the interactive App. Repair the bundled entry with an owner-held build-time source overlay, using that formatter before Ink rendering. Read the fork only; preserve its untracked bundler and modified source. Rebuild provenance must identify the actual dirty inputs, not claim a committed reproducible fork.
+
+Both fork entry points request workflow creation for code initialization. The owner currently deletes that path after the child exits, including a pre-existing file. [GitHub's workflow documentation](https://docs.github.com/en/actions/concepts/workflows-and-actions/workflows) confirms that a workflow can run on a schedule when checked in at that path. Total Recall's daemon owns recurrence, so the bundled generator must never write the workflow and the owner must preserve existing files.
+
+Current official references read November 5: [Ink raw-mode support](https://github.com/vadimdemedes/ink#israwmodesupported), [Node process exit/output](https://nodejs.org/api/process.html#processexitcode), and [esbuild source loading](https://esbuild.github.io/plugins/#on-load-callbacks). No matching Ink/Node reference was found in the supplied harness-doc cache indexes; the official live references were read. Use `process.exitCode` and natural stream flushing. Verify real help, invalid arguments and provider-free startup failure in isolated children. Provider generation/readback, fork commit provenance and installed/fleet synchronization remain separate live gates.
 
 Total Recall uses OpenWiki for automated multi-repository knowledge graph generation, architecture mapping, and documentation wiki maintenance across registered projects. In the previous implementation (v0.1.7), `tr-plugin-openwiki` relied on an external npm dependency (`openwiki@^0.7.3`) and a heuristic search for an executable binary in `node_modules/.bin/openwiki`, PATH, or an external `npx --yes openwiki@0.7.3` invocation over the network.
 

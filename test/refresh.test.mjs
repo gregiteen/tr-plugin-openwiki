@@ -39,6 +39,9 @@ function gitStub({ commits = 3, head = 'abc123', lastChange = '2026-01-01T00:00:
 test('a repository with no generated pages is initialized with --init', t => {
   const p = project(t, { wiki: false });
   assert.equal(hasWiki(p.root), false);
+  const existing = path.join(p.root, '.github', 'workflows', 'openwiki-update.yml');
+  fs.mkdirSync(path.dirname(existing), { recursive: true });
+  fs.writeFileSync(existing, '# Existing operator file\n');
   const calls = [];
   const run = (bin, argv) => {
     if (bin === 'git') return gitStub()(bin, argv);
@@ -53,6 +56,19 @@ test('a repository with no generated pages is initialized with --init', t => {
   assert.equal(hasWiki(p.root), true);
   assert.ok(calls.some(c => c.argv.includes('--init')));
   assert.ok(calls.some(c => c.argv.includes('--modelId')));
+  assert.equal(fs.readFileSync(existing, 'utf8'), '# Existing operator file\n');
+});
+
+test('automatic initialization refuses fallback generators when the bundle is missing', t => {
+  const p = project(t, { wiki: false });
+  const run = (bin, argv) => {
+    assert.equal(bin, 'git');
+    return gitStub()(bin, argv);
+  };
+  const result = refreshProject(p, { key: 'k', run, pluginRoot: p.root });
+  assert.equal(result.action, 'failed');
+  assert.match(result.reason, /requires the bundled plugin generator/);
+  assert.equal(hasWiki(p.root), false);
 });
 
 test('pages carrying no marker are stale', t => {

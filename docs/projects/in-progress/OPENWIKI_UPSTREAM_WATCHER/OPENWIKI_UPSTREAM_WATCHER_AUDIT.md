@@ -5,11 +5,34 @@
 > **Author**: Antigravity
 > **Date**: 2026-11-02
 > **Audit Status**: Complete
-> **Audited commit**: `6fefe14`
+> **Audited commit**: 56ad946 (plus working-tree changes; historical baseline 6fefe14)
 
 ---
 
 ## 1. Scope and Method
+
+**November 5 capability check.** Compared `plugin.json`, `cli.mjs:440–492`, `src/upstream-watcher.mjs:209–255` and the watcher tests with the documented workflow.
+
+**Runtime surface:** `watch` (scheduled every four hours) can update state, send an operator announcement, and optionally propagate. `propagate` operates on selected registered repos. Check-only still observes and persists upstream state; dry-run/selected-node proofs must be explicit.
+
+**Data and state:** Watcher version and announcement receipts are file-backed. Updating a release observation is separate from sending an alert and verifying wiki generation.
+
+**Integrations / security and privacy:** The watcher reads npm package metadata and [GitHub latest release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release), checked November 5. Alerts dispatch through the owning plugin. Retain destination and permission controls and redact any provider credentials.
+
+**Quality baseline:** Isolated `node --test test/upstream-watcher.test.mjs` passed 6/6 using injected transports/dispatcher and disposable state. No alert was sent or fleet propagation run.
+
+**Standing-rule conflicts / debt and dead code:** `announceNewVersion` ignores dispatcher throws and child exit status and saves a success receipt anyway. The CLI exit follows only the upstream probe; failed announcement/propagation can be reported under `ok: true`.
+
+**Deploy and operations / content and product fit:** Record selected scheduler node, allowed destinations, bounded status and actual receipts. The card must distinguish an observed release from a delivered notification or completed propagation.
+
+**Findings register:**
+
+| ID | Priority | Evidence and disposition |
+| --- | --- | --- |
+| A-001 | P1 | `src/upstream-watcher.mjs:223–253`: close false success for failed alerts before updating receipts. |
+| A-002 | P1 | `cli.mjs:441–491`: surface partial or failed propagation in JSON and exit status. |
+
+**Impact on the requested change / decisions:** Keep the watcher and card. Complete owner CLI and receipt verification on a permitted scratch node/target; do not infer a live send from the test fixture.
 
 - **Request being audited:** Watch the open-source repository of OpenWiki (`langchain-ai/openwiki`), announce new upstream releases via operator alerts, and propagate documentation generation updates across all registered user repositories.
 - **Repositories and paths in scope:**
@@ -25,6 +48,10 @@
 ---
 
 ## 2. Inventory and Current Baseline
+
+### FLEET-01 owner implementation audit — 2026-11-05
+
+The alert owner emits an array of per-channel receipts; `accepted` means submission accepted, while `failed`, `stub`, `suppressed`, `duplicate` and `dry-run` do not prove a new accepted submission. The watcher ignores both dispatcher throws and child status, then records `announced: true`. `watchCommand` aggregates only upstream status. `propagateUpdates` additionally counts `partial` as updated and advances `currentRecordedVersion` even after failures. Repair these owner paths and exercise their real CLI JSON/exit contract with injected test transports and disposable state, without actual alerts or provider calls. Keep selected-node execution and provider output/readback open.
 
 | Component | Path | Status | Finding |
 |---|---|---|---|

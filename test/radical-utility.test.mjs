@@ -14,11 +14,52 @@ import { lintWikiHubs } from '../src/lint.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
-test('radical-utility: discoverLocalVaults discovers global vault and registered projects', () => {
-  const vaults = discoverLocalVaults();
-  assert.ok(Array.isArray(vaults), 'Returns an array of vaults');
-  const globalEntry = vaults.find((v) => v.type === 'global');
-  assert.ok(globalEntry, 'Includes global vault');
+function discoverInHome(home) {
+  const moduleUrl = new URL('../src/mesh-vaults.mjs', import.meta.url).href;
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e',
+    `import { discoverLocalVaults } from ${JSON.stringify(moduleUrl)}; console.log(JSON.stringify(discoverLocalVaults()));`
+  ], {
+    cwd: home,
+    env: { HOME: home, PATH: process.env.PATH },
+    encoding: 'utf8',
+    timeout: 10000,
+  });
+  assert.equal(result.error, undefined);
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
+}
+
+test('radical-utility: discovers only the global vault and projects in its disposable HOME', (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-discovery-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  const brain = path.join(home, '.agent', 'skills', 'total-recall');
+  const vault = path.join(brain, 'memory-vault');
+  const repo = path.join(home, 'registered-repo');
+  const projectVault = path.join(repo, '.agent', 'skills', 'total-recall', 'memory-vault');
+  fs.mkdirSync(path.join(vault, 'openwiki-hubs'), { recursive: true });
+  fs.mkdirSync(path.join(brain, 'config'), { recursive: true });
+  fs.mkdirSync(projectVault, { recursive: true });
+  fs.mkdirSync(path.join(repo, 'openwiki'), { recursive: true });
+  fs.writeFileSync(path.join(brain, 'config', 'project-registry.json'), JSON.stringify([
+    { name: 'fixture-repo', path: repo },
+  ]));
+
+  const vaults = discoverInHome(home);
+  assert.equal(vaults.length, 2);
+  assert.deepEqual(vaults[0], {
+    type: 'global', name: 'global-vault', root: vault, isVault: true, hasOpenWikiDir: true,
+  });
+  assert.deepEqual(vaults[1], {
+    type: 'project', name: 'fixture-repo', root: repo, vaultPath: projectVault,
+    openwikiPath: path.join(repo, 'openwiki'), hasOpenWikiDir: true, isVault: true,
+  });
+});
+
+test('radical-utility: an empty HOME does not imply a global vault or registered project', (t) => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-empty-home-'));
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  assert.deepEqual(discoverInHome(home), []);
+  assert.deepEqual(fs.readdirSync(home), [], 'Discovery must remain read-only');
 });
 
 test('radical-utility: searchWikiHubs extracts evidence snippets and ranks by score', async () => {

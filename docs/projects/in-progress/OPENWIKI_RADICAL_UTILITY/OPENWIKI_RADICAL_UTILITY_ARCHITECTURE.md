@@ -8,7 +8,15 @@
 
 ---
 
+## Capability path and boundaries
+
+The installed CLI binds the owner modules for local read and explicit write operations. The optional mesh scope delegates to Mesh and distinguishes transport failure from a real empty result. Keep content bootstrap and read-only brick exports apart from generation, watch, refresh, ingest and provider/Auth paths. The native generator needs a non-TTY command contract and source/rebuild provenance, and an owner result is healthy only after output/receipt readback.
+
+The settings panel and CLI share the Auth owner boundary. Accept credentials over stdin only after checking the configured provider; status projects metadata and never infers installed Auth from ambient environment.
+
 ## 1. System Topology & Module Structure
+
+FLEET-01 isolation uses child processes with explicit disposable HOME, registry, plugin-state and credential-free environment. Exercise the real local discovery implementation; do not change its production default or touch the in-flight mesh/context/card implementation.
 
 ```
 tr-plugin-openwiki/
@@ -122,3 +130,7 @@ The manifest declares this module as `runtime.modules.context-provider`. Core di
 Only current-workspace pages and source explicitly referenced by selected passages are read. Realpath containment, sensitive/generated path exclusions, file-size limits, candidate limits and one-hop traversal bound the operation. Freshness combines the existing generation marker with dirty-working-tree evidence; source excerpts carry hashes of the current bytes. No state is written and no generation or model API is called.
 
 The command manifest mirrors the existing executable search/graph/generate/token/lint parsers, including real workspace/mesh scope, provider and output flags. Read operations remain read; generation and credential writes remain write. Unsupported planned flags remain absent.
+
+The provider requests exact task-term matches from the owner search without suppressing adjacent anchors. Link expansion follows references on the matched line and ranks a linked passage behind its seed. The provider reports incomplete generation from the owner's existing run marker checks, and current source excerpts retain their own freshness and content hash.
+
+Task-only hub discovery traverses nested wiki directories under bounded page, depth and byte limits. The search and excerpt reader exclude YAML frontmatter from evidence. Relative and `repo://` source references share the same workspace containment checks.

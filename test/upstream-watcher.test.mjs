@@ -117,6 +117,7 @@ test('upstream-watcher: announceNewVersion dispatches operator alerts', async (t
   const dispatched = [];
   const fakeDispatcher = async (alert) => {
     dispatched.push(alert);
+    return [{ channel: 'webhook', event_id: alert.eventId, at: new Date().toISOString(), status: 'accepted', accepted: true }];
   };
 
   const announcement = await announceNewVersion({
@@ -135,6 +136,25 @@ test('upstream-watcher: announceNewVersion dispatches operator alerts', async (t
   const state = readUpstreamState({ statePath });
   assert.equal(state.announcements.length, 1);
   assert.equal(state.announcements[0].version, '0.7.3');
+});
+
+test('upstream-watcher rejects a mismatched alert receipt and keeps prior acceptance idempotent', async (t) => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-alert-'));
+  t.after(() => fs.rmSync(tmp, { recursive: true, force: true }));
+  const statePath = path.join(tmp, 'openwiki-upstream.json');
+  const request = { latestVersion: '0.7.3', currentVersion: '0.7.2', statePath };
+  const invalid = await announceNewVersion({ ...request, alertDispatcher: async () => [
+    { channel: 'webhook', event_id: 'other', status: 'accepted', accepted: true },
+  ] });
+  assert.equal(invalid.ok, false);
+  assert.equal(fs.existsSync(statePath), false);
+  const duplicate = () => [{ channel: 'webhook', event_id: 'openwiki-release-0.7.3', status: 'duplicate' }];
+  for (let i = 0; i < 2; i++) {
+    const result = await announceNewVersion({ ...request, alertDispatcher: duplicate });
+    assert.equal(result.ok, true);
+    assert.equal(result.announced, false);
+  }
+  assert.equal(readUpstreamState({ statePath }).announcements.length, 1);
 });
 
 test('upstream-watcher: propagateUpdates executes across registered user repos and records receipts', async (t) => {

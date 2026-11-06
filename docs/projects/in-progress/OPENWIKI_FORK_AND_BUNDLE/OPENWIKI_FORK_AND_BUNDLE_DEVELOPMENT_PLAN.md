@@ -8,7 +8,13 @@
 
 ---
 
+Reproduce the untracked-bundler and non-TTY failures first. Then pin the build source, rebuild and compare the artifact, and verify that a clean installed host runs headless help and refresh with expected output, no fallback generator fetch, and an explicit nonzero failure path.
+
 ## 1. Work Breakdown Structure
+
+FLEET-01: add the source-overlay builder in this owner, rebuild `vendor/openwiki.mjs` from the existing read-only fork, retain skills behavior and write provenance. Verify native help aliases, complete output, invalid arguments and provider-free startup failure using disposable children. Keep fork commit/rebuild, real generation/readback and installed/fleet gates explicitly unfinished.
+
+Remove workflow creation before building, require the bundle for initialization and preserve existing files. Verify the rebuilt artifact omits the workflow writer and the host does not attempt a fallback initialization or remove a pre-existing file.
 
 ### Phase 1: Bundling Pipeline in OpenWiki Fork
 - **Task 1.1**: Author `scripts/bundle.mjs` in `/Users/gregoryiteen/github/openwiki` using `esbuild`.

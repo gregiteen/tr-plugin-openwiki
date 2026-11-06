@@ -8,7 +8,17 @@
 
 ---
 
+## Capability verification before card acceptance
+
+1. Close the disposable-home suite failure (OW-A1) and prove installed `hubs`, `context`, `search`, `graph`, `lint`, `bootstrap --dry-run` and explicit ingest/readback. Exercise inaccessible and stale wiki state.
+2. Verify real mesh scope with no silent fallback. Complete the three outstanding CLI actions or narrow the advertised contract explicitly through this plan.
+3. Use the existing fork/bundle and upstream watcher projects for headless generation and selected-node proof. Accept the card after its actual CLI workflows pass; retain the separate reduced brick proof.
+
+Close OW-A4 before accepting provider-backed controls: remove positional credential setup, verify candidate values and Auth readback through the same operation, and add rejection/redaction checks.
+
 ## 1. Phases & Milestones
+
+FLEET-01: replace the ambient discovery assertion with present/absent HOME-and-registry fixtures; run focused tests then the full scoped `npm test` in an isolated environment on the Mini. Record actual counts/exits and shared Auth/installed-host blockers. Preserve card and unrelated changes.
 
 ### Phase 1: Core CLI Modules Implementation
 - **Task 1.1**: Author `src/search.mjs` for keyword and fuzzy evidence passage searching.
@@ -54,3 +64,5 @@
 3. Verify passage selection, explicit relevant links, path containment, source hashes and freshness/fallback diagnostics using isolated temporary workspaces.
 4. Run focused provider tests in background on the Mini, then the owner suite; record actual exits and live selected-workspace evidence. Root verifies core composition and scaffold parity separately.
 5. Repair A-004 command declarations against the actual parsers and add executable-router/manifest parity coverage (TC-R5).
+6. Address A-005 with interrupted generation reporting and seed-line relevance. Verify the actual command route and linked source through owner tests (TC-R6).
+7. Address A-006 with nested task discovery and body-only passage selection. Verify nested page and current source retrieval against the live workspace (TC-R7).

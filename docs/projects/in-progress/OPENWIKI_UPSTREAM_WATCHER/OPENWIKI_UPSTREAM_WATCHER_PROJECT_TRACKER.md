@@ -65,7 +65,17 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 
 ---
 
+## Capability acceptance
+
+- [ ] Close A-001/A-002: prove alert result and per-project propagation failure before accepting the watcher screen; verify the selected-node job receipt.
+
 ## Action Log
+
+### FLEET-01 owner execution
+
+- [ ] Repair false announcement success and test accepted/rejected owner receipts.
+- [ ] Propagate watcher/partial fleet failures to JSON and nonzero exit without advancing successful state.
+- [ ] Verify isolated owner suites; retain actual alert delivery, provider generation and selected-node receipts as live gates.
 
 | Timestamp | Actor | Action | Outcome | Evidence |
 |---|---|---|---|---|
@@ -75,3 +85,6 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 | 2026-11-02T20:58:00Z | Antigravity | Author unit test suite for upstream watcher operations | 6 comprehensive unit tests passing cleanly | `test/upstream-watcher.test.mjs` |
 | 2026-11-02T20:59:00Z | Antigravity | Wire CLI subcommands, scheduled background task, and card face visualizer | `watch` and `propagate` subcommands active; 39 unit tests pass | `cli.mjs`, `plugin.json`, `ui/card.js` |
 | 2026-11-02T21:00:40Z | Antigravity | Execute upstream watch release surveillance and operator alert | Discovered upstream `v0.7.3` release and dispatched announcement | `total-recall alerts log` |
+| 2026-11-05T22:30:48Z | Codex | Reconciled capability-first watcher requirements | 6/6 isolated watcher tests; false-success alert and propagation paths found in source | [Audit](OPENWIKI_UPSTREAM_WATCHER_AUDIT.md) |
+| 2026-11-05 | Codex FLEET-01 | Read five-file owner plans, watcher/CLI source and alert-owner receipt contract; documented repair before source changes | Baseline and owner-only scope recorded; no live alerts or propagation | [Audit](OPENWIKI_UPSTREAM_WATCHER_AUDIT.md), [Plan](OPENWIKI_UPSTREAM_WATCHER_DEVELOPMENT_PLAN.md) |
+| 2026-11-05T23:47Z | Codex | Verify watcher failure and idempotency against the Alerts owner's accepted/duplicate event contract | Owner suite 64/64. Mismatched event receipts fail, prior accepted alerts are retained on retry, and partial propagation is reported as incomplete. Live delivery and recurring readback remain open. | `npm test`, `test/upstream-watcher.test.mjs` |

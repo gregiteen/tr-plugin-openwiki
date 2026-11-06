@@ -8,6 +8,8 @@
 
 ---
 
+The face consumes owner operations. The reduced brick and generator have different delivery contracts; neither is a substitute for installed host dispatch. Use real owner JSON, explicit scope and write receipts when the card reads or ingests documentation.
+
 ## 1. System Overview
 The OpenWiki Card (`<tr-openwiki-card>`) runs inside an isolated iframe sandbox managed by Total Recall. It communicates with the host system via `host.run()`, loading live documentation hubs, file metadata, and ingestion execution directly from CLI operations.
 

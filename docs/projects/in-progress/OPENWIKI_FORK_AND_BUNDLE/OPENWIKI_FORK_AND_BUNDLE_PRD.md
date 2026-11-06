@@ -8,7 +8,13 @@
 
 ---
 
+The acceptance artifact must reproduce from identified fork source, answer headless help without terminal errors, and prove the installed noninteractive generator through actual output readback. A zero exit without usable output fails acceptance. Keep provider calls and generator binary acquisition separately observable.
+
 ## 1. Problem Statement
+
+FLEET-01 owner acceptance: native `--help`/`-h` must produce complete parser-owned text with no Ink error in a non-TTY process; invalid arguments must exit nonzero. Keep the fork unchanged and ship a reviewable source overlay/build receipt with the owner artifact. This does not certify paid generation, committed-fork reproduction or installed/fleet parity.
+
+Project initialization must use the policy-compliant bundled generator. Preserve existing files at the old workflow path and schedule recurring refresh through Total Recall.
 
 OpenWiki is the core knowledge graph and documentation wiki engine for Total Recall. Previously, `tr-plugin-openwiki` was dependent on external installation of `openwiki` via npm or ad-hoc invocation of `npx --yes openwiki@0.7.3`. This introduced severe external network dependencies, inconsistent runtime environments across devices on the mesh, large node_modules directories, and reliance on upstream packages that carry native C++ binary dependencies (`better-sqlite3`).
 

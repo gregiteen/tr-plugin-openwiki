@@ -71,7 +71,21 @@ This tracker read Complete, but the PRD asks for more than shipped. Checked 2026
 
 Kanban state returned to In Progress until these close.
 
+## Capability and CLI gate
+
+- [ ] **OW-A1:** Fix test dependence on a preexisting global vault; prove local CLI and task evidence in a clean installed brain, with missing and unreadable scopes.
+- [ ] **OW-A2/3:** Prove native generator and explicit ingest/readback. Link the matching [bundle](../OPENWIKI_FORK_AND_BUNDLE/OPENWIKI_FORK_AND_BUNDLE_PROJECT_TRACKER.md) and [watcher](../OPENWIKI_UPSTREAM_WATCHER/OPENWIKI_UPSTREAM_WATCHER_PROJECT_TRACKER.md) evidence; a working reduced brick is separate.
+- [ ] Preserve the card project and verify its controls only after the corresponding CLI workflow passes.
+
+- [ ] **OW-A4:** Replace positional token input with verified Auth-only stdin setup, no ambient status fallback, and redacted CLI/settings failure handling.
+
 ## 3. Action Log
+
+### FLEET-01 owner execution
+
+- [ ] Replace ambient HOME dependence with disposable present/absent vault and registry tests.
+- [ ] Run isolated scoped owner suite on the Mini; record exact fixes, counts and exits.
+- [ ] Installed-host and canonical-memory gates: shared CLI currently fails in eager Auth configuration import; no cross-owner or credential mutation authorized.
 
 ### TASK-CONTEXT-01 (TC-R1–TC-R4)
 
@@ -80,6 +94,8 @@ Kanban state returned to In Progress until these close.
 - [ ] Verify relevant source vicinity, freshness/provenance, containment and bounded composition.
 - [ ] Record focused and owner test results; preserve earlier close-out obligations.
 - [ ] Repair A-004 manifest parity for implemented search/graph/generate/token/lint operations (TC-R5).
+- [ ] Verify A-005 relevance and incomplete generation diagnostics (TC-R6).
+- [ ] Verify nested page coverage, body-only evidence and repository source provenance (TC-R7).
 
 ### Historical and current actions
 
@@ -96,3 +112,6 @@ Kanban state returned to In Progress until these close.
 - `2026-11-05T01:20Z` — Claude Opus 5.5 (Claude Code, Mac mini): Moved `OPENWIKI_RADICAL_UTILITY` here from Total Recall core and recorded close-out items. Plan documents only; no source changed.
 - `2026-11-05T03:49Z` — Codex acceptance_plan_audit: Read all five owner documents and retrieval/graph/freshness sources; verified 9 live workspace hubs, due generation (2 commits since), local semantic vault availability and absence of a repository-wide source vector index. Updated AUDIT → PRD → ARCHITECTURE → DEVELOPMENT_PLAN → PROJECT_TRACKER for TASK-CONTEXT-01 before source changes. Owner baseline `npm test`: 53/53, actual exit 0 (`/tmp/task-context-openwiki-baseline-20261105.log`); core baseline 48/48 supplied by root (`/tmp/task-context-baseline-20261105.log`).
 - `2026-11-05T04:03Z` — Codex acceptance_plan_audit: Found existing CLI/manifest disagreement for five implemented operations. Root directed repair in this pass; recorded A-004 and TC-R5 sequentially in all five owner documents before changing command declarations. No unsupported planned operation is claimed.
+- `2026-11-05T22:25:12Z` — Codex: Audited FLEET-01 on the Mac mini; isolated npm test exit 1; native non-TTY help error exited 0; reduced brick verified without host. Recorded open owner verification and kept card work.
+- `2026-11-05` — Codex FLEET-01: Read owner five-file plans and current CLI/source boundaries. Reproduced isolated package baseline 56/57, exit 1. Read official Ink/Node/esbuild documentation; recorded owner-only authorization and shared Auth import failures in AUDIT → PRD → ARCHITECTURE → DEVELOPMENT_PLAN → PROJECT_TRACKER before source changes. No preflight receipt, credentials, card or fork changed.
+- `2026-11-05T23:47Z` — Codex, Mac mini. `npm test` passed 64/64. Disposable HOME discovers only the scoped projects and refuses to imply a global vault. The rebuilt generator returns native headless help and invalid-argument failure. Paid generation, real ingestion and scheduled receipts remain separate gates.

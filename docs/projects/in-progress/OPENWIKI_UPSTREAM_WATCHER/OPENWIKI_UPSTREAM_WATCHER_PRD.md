@@ -7,7 +7,11 @@
 
 ---
 
+Before watcher acceptance, prove detection, persisted observation, announcement and propagation as separate outcomes. Failed alert delivery or failed repos must be visible in the result and exit status. Keep announcements on an authorized destination.
+
 ## 1. Problem Statement
+
+FLEET-01 requires nonzero watcher status for upstream, alert-owner or propagation failure, with separate receipts retained. An announcement record requires explicit accepted owner results. A failed, incomplete or partial propagation must retain the previous successfully recorded version/time. Check-only must suppress announcement and propagation even when conflicting action flags are supplied.
 
 OpenWiki serves as the core documentation engine across registered Total Recall projects. When upstream maintainers release new versions of the `openwiki` package on GitHub and npm, local installations remain unaware. Projects continue using older generation binaries and miss critical fixes, including token limits and parsing corrections.
 

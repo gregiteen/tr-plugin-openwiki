@@ -8,6 +8,8 @@
 
 ---
 
+First close the [owner CLI gate](../OPENWIKI_RADICAL_UTILITY/OPENWIKI_RADICAL_UTILITY_PROJECT_TRACKER.md#capability-and-cli-gate). Then verify the existing card's corresponding operations in the host, including an unavailable or stale wiki and a real ingest receipt.
+
 ## 1. Plan Overview
 This plan implements the complete architectural overhaul of `tr-openwiki-card`, resolving findings A-001 through A-004 across four phases.
 
