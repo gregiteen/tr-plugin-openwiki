@@ -49,14 +49,9 @@ OpenWiki serves as the core documentation engine across registered Total Recall 
 - Displays current upstream release state alongside local documentation statistics.
 - Provides accessible quick action triggers for manual verification.
 
-<<<<<<< HEAD
 ## AUTO-REFRESH-01 — Auto-refresh succeeds and runs on every node
 
 Auto-refresh succeeds for every registered repository with a wiki, records the generated commit and time, treats non-git personal brains separately, and runs on every node that holds repositories.
-=======
 ## AUTO-REFRESH-01
-
 Read local task events and available complete generator output through the owner CLI. Keep failure diagnostics distinct from non-git skips. Retain complete redacted output for future refresh attempts. Return nonzero status for failed or partial generation. One repository failure must not stop other results. Record the source commit and completion time per repository only after successful generation. Preserve that receipt after failed or interrupted attempts. Expose unknown legacy generation commits as unknown. Force must not generate a non-git personal brain. Tests use disposable state and injected boundaries. Run the full package suite before ticking this item.
-
 Resume an incomplete init with `--init`, even if it has written Markdown pages. Keep `.run.json` when it has not yet written pages. Do not treat planning or provider failures as successful generation.
->>>>>>> meta-harness/route-mw9q6kem-1-codex
