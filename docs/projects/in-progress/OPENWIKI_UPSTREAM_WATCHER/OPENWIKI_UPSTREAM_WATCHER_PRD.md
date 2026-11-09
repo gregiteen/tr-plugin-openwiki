@@ -48,3 +48,7 @@ OpenWiki serves as the core documentation engine across registered Total Recall 
 ### Visual Card Surface
 - Displays current upstream release state alongside local documentation statistics.
 - Provides accessible quick action triggers for manual verification.
+
+## AUTO-REFRESH-01 — Auto-refresh succeeds and runs on every node
+
+Auto-refresh succeeds for every registered repository with a wiki, records the generated commit and time, treats non-git personal brains separately, and runs on every node that holds repositories.

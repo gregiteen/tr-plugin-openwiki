@@ -69,6 +69,12 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 
 - [ ] Close A-001/A-002: prove alert result and per-project propagation failure before accepting the watcher screen; verify the selected-node job receipt.
 
+## AUTO-REFRESH-01 — Auto-refresh succeeds and runs on every node
+- [ ] Full failure output read and cause recorded
+- [ ] Cause fixed
+- [ ] Non-git brains handled separately
+- [ ] Refresh proven on each node
+
 ## Action Log
 
 ### FLEET-01 owner execution
@@ -88,3 +94,4 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 | 2026-11-05T22:30:48Z | Codex | Reconciled capability-first watcher requirements | 6/6 isolated watcher tests; false-success alert and propagation paths found in source | [Audit](OPENWIKI_UPSTREAM_WATCHER_AUDIT.md) |
 | 2026-11-05 | Codex FLEET-01 | Read five-file owner plans, watcher/CLI source and alert-owner receipt contract; documented repair before source changes | Baseline and owner-only scope recorded; no live alerts or propagation | [Audit](OPENWIKI_UPSTREAM_WATCHER_AUDIT.md), [Plan](OPENWIKI_UPSTREAM_WATCHER_DEVELOPMENT_PLAN.md) |
 | 2026-11-05T23:47Z | Codex | Verify watcher failure and idempotency against the Alerts owner's accepted/duplicate event contract | Owner suite 64/64. Mismatched event receipts fail, prior accepted alerts are retained on retry, and partial propagation is reported as incomplete. Live delivery and recurring readback remain open. | `npm test`, `test/upstream-watcher.test.mjs` |
+- `2026-11-09T21:50Z` — Claude Code (Opus 5.5), Mac mini. AUTO-REFRESH-01 added from the Total Recall unused-features audit (core TOTAL_RECALL_LAUNCH_PLAN/evidence/unused-features-2026-11-09.md) and Greg's review. Audit, PRD, architecture, plan and tracker written. No code yet.

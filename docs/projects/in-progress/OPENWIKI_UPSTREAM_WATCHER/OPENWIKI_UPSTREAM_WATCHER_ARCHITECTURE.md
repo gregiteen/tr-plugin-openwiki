@@ -72,3 +72,7 @@ The Upstream Watcher establishes an autonomous synchronization pipeline between 
 - Persistent upstream metadata resides at `~/.agent/skills/total-recall/config/openwiki-upstream.json`.
 - When custom paths are provided, state respects `TR_PLUGIN_STATE_DIR`.
 - No sensitive API credentials or authorization tokens are stored within state documents.
+
+## AUTO-REFRESH-01 — Auto-refresh succeeds and runs on every node
+
+Read the full failed output; fix the failing repositories at source; separate non-git brains; record generation commit and time per repository.

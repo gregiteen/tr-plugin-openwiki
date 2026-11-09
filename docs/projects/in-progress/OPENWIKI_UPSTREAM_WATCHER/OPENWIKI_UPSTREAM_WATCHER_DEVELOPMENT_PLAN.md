@@ -56,3 +56,7 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 - Task 5.1: Execute `npm test` across all test files.
 - Task 5.2: Execute `record.mjs` and confirm 25 passed checks with zero warnings.
 - Task 5.3: Update action log within `OPENWIKI_UPSTREAM_WATCHER_PROJECT_TRACKER.md`.
+
+## AUTO-REFRESH-01 — Auto-refresh succeeds and runs on every node
+
+1. Full failure output and cause. 2. Fix the cause. 3. Non-git brain handling. 4. Prove a refresh per node.

@@ -77,3 +77,7 @@ The current refresh mechanism evaluates staleness against source code commit his
 
 ### F-004: Missing Manifest Background Task
 The plugin manifest does not declare a scheduled background task for periodic upstream release surveillance. Total Recall daemon task execution requires a formal entry in `plugin.json`.
+
+## AUTO-REFRESH-01 — Auto-refresh succeeds and runs on every node (2026-11-09)
+
+F16: auto-refresh failed on the Mac mini (2026-11-09 19:03, exit 1, alert sent); total-recall's wiki was last generated 2026-11-05 with 29 commits since; cloud and MacBook have no run or slot. The failure tail shows only three skipped personal brains, not the cause.
