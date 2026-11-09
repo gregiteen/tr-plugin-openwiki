@@ -56,3 +56,12 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 - Task 5.1: Execute `npm test` across all test files.
 - Task 5.2: Execute `record.mjs` and confirm 25 passed checks with zero warnings.
 - Task 5.3: Update action log within `OPENWIKI_UPSTREAM_WATCHER_PROJECT_TRACKER.md`.
+
+## AUTO-REFRESH-01
+
+1. Read all five plan files, local automation outcomes, task events and available generator logs. Record missing full output honestly.
+2. Add owner diagnostics and retain complete redacted attempt output.
+3. Resume the evidenced incomplete init with `--init`. Preserve `.run.json`. Validate signal, timeout and partial outcomes. Record independent provider and planning failures without inventing their missing transcripts.
+4. Keep non-git personal brains outside repository generation, including force.
+5. Record each successful repository generation commit and completion time. Preserve the receipt on failure and use the commit for staleness.
+6. Add disposable fixtures for each behavior. Run `npm test` in this checkout. Append commands and results to the Action Log. Do not commit or push.
