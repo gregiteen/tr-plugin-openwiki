@@ -1,12 +1,12 @@
 {
-  "startedAt": "2026-11-10T02:32:04.225Z",
-  "completedAt": "2026-11-10T02:32:10.207Z",
-  "sourceCommit": "dd2192a772a31143f35439dc18e6574791d93d3b",
+  "startedAt": "2026-11-10T02:42:35.423Z",
+  "completedAt": "2026-11-10T02:42:37.569Z",
+  "sourceCommit": "01ca2ce89180d2ebf65dba54e6c072b345e3c0a1",
   "action": "partial",
   "mode": "update",
   "exitCode": 1,
   "signal": null,
   "error": "",
   "stdout": "",
-  "stderr": "Could not restore /openwiki/operations/auto-refresh.md: Error deleting '/openwiki/operations/auto-refresh.md': ENOENT: no such file or directory, lstat '/Users/gregoryiteen/github/tr-plugin-openwiki/openwiki/operations'\n\nError Diagnostics\nopenRouterDebug: {\n  \"request\": {\n    \"bodyBytes\": 16962,\n    \"messageChars\": 8793,\n    \"messageCount\": 2,\n    \"method\": \"POST\",\n    \"model\": \"deepseek/deepseek-chat\",\n    \"stream\": false,\n    \"toolCount\": 8,\n    \"toolNames\": [\n      \"inspect_claims\",\n      \"submit_page\",\n      \"ls\",\n      \"read_file\",\n      \"write_file\",\n      \"edit_file\",\n      \"glob\",\n      \"grep\"\n    ],\n    \"url\": \"https://openrouter.ai/api/v1/chat/completions\"\n  },\n  \"response\": {\n    \"bodyPreview\": \"{\\\"error\\\":{\\\"message\\\":\\\"Insufficient credits. Add more using https://openrouter.ai/settings/credits\\\",\\\"code\\\":402,\\\"metadata\\\":{\\\"limit_source\\\":\\\"openrouter_credits\\\",\\\"remedy_hint\\\":\\\"Add credits at https://openrouter.ai/settings/credits, or lower max_tokens / prompt size to fit your remaining balance.\\\"}}}\",\n    \"headers\": {\n      \"cf-ray\": \"a581a50baa08c03b-DEN\",\n      \"content-type\": \"application/json\"\n    },\n    \"status\": 402,\n    \"statusText\": \"Payment Required\"\n  }\n}\n"
+  "stderr": "Insufficient credits. Add more using https://openrouter.ai/settings/credits | metadata: {\"limit_source\":\"openrouter_credits\",\"remedy_hint\":\"Add credits at https://openrouter.ai/settings/credits, or lower max_tokens / prompt size to fit your remaining balance.\"}\n\nError Diagnostics\nopenRouterDebug: {\n  \"request\": {\n    \"bodyBytes\": 11744,\n    \"messageChars\": 6023,\n    \"messageCount\": 2,\n    \"method\": \"POST\",\n    \"model\": \"deepseek/deepseek-chat\",\n    \"stream\": false,\n    \"toolCount\": 5,\n    \"toolNames\": [\n      \"submit_plan\",\n      \"ls\",\n      \"read_file\",\n      \"glob\",\n      \"grep\"\n    ],\n    \"url\": \"https://openrouter.ai/api/v1/chat/completions\"\n  },\n  \"response\": {\n    \"bodyPreview\": \"{\\\"error\\\":{\\\"message\\\":\\\"Insufficient credits. Add more using https://openrouter.ai/settings/credits\\\",\\\"code\\\":402,\\\"metadata\\\":{\\\"limit_source\\\":\\\"openrouter_credits\\\",\\\"remedy_hint\\\":\\\"Add credits at https://openrouter.ai/settings/credits, or lower max_tokens / prompt size to fit your remaining balance.\\\"}}}\",\n    \"headers\": {\n      \"cf-ray\": \"a581b4741bfd9aea-DEN\",\n      \"content-type\": \"application/json\"\n    },\n    \"status\": 402,\n    \"statusText\": \"Payment Required\"\n  }\n}\n"
 }
