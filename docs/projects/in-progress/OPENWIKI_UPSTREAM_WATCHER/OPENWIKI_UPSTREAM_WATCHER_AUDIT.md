@@ -105,3 +105,9 @@ No legacy complete generator log exists at any of the 69 registered paths. The t
 | tr-plugin-skill-manager | 2026-11-08T04:01:33.887Z | Unknown; no owner receipt |
 | tr-plugin-user-automations | 2026-11-08T05:03:05.024Z | Unknown; no owner receipt |
 These values come from `total-recall openwiki refresh --json`. They are attempt times, not proof of completed generation. New successful runs record `{commit, completedAt}` in each repository's `.generation.json`. Fixtures verify that interrupted and failed runs retain the prior receipt.
+
+### Refresh prompts sized by uncapped changed-path windows (2026-11-09)
+
+The cause of the "provider context limits" failures recorded by AUTO-REFRESH-01 is now known. The total-recall refresh after commit 2aec1b07 failed with OpenRouter 402 (no credits) on a planner request of 529,108 bytes (523,345 message characters, two messages). The headless planner prompt lists every changed path for each page update window, with no cap (`YCh` in vendor/openwiki.mjs; only the MCP `openwiki_begin` result caps at 200 paths). total-recall had four windows of about 1,700 paths each (512 KB), mostly deleted internal plans (`docs/projects/`) and generated skill copies (`.agent/`, `scaffold/.agent/`). Changed paths are filtered through `.openwikiignore` (`_ti`), and total-recall had none. Measured across all 58 repositories with a wiki: total-recall was the only one over 10 KB.
+- Fixed in total-recall: `.openwikiignore` for `docs/projects/`, `.agent/`, `scaffold/.agent/`; the four windows drop to about 50 KB together, and to one window after the next successful refresh.
+- Open (REFRESH-BUDGET-01): the headless driver sends the planner prompt with no size check. A refresh must measure its update windows before it starts the generator and stop with an explicit error naming the window sizes when they exceed a budget, instead of spending provider credit.

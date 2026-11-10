@@ -75,6 +75,11 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 - [ ] Non-git brains handled separately
 - [ ] Refresh proven on each node
 
+## REFRESH-BUDGET-01 — A refresh never sends an oversized prompt
+
+- [x] Cause found: uncapped changed-path windows in the headless planner prompt (audit, 2026-11-09). total-recall `.openwikiignore` added.
+- [ ] Measure update windows before the generator starts; stop with an explicit error above a budget, naming each window's path count and size.
+
 ## Action Log
 
 ### AUTO-REFRESH-01
@@ -110,3 +115,4 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 | 2026-11-09T20:52Z | Codex AUTO-REFRESH-01 | Check read-only results and configured gates | Affected repository reports `due`, mode `init`, reason `resume incomplete generation`. Forced Career reports one skip and zero due. Code-quality config is null and the configured gate list is empty; no gate was invented. | `node cli.mjs refresh --repo tr-plugin-dsh --json`; `node cli.mjs refresh --repo Career --force --json`; `total-recall code-quality config get --json`; `code-quality gate list --json` |
 | 2026-11-09T20:54Z | Codex AUTO-REFRESH-01 | Record errors outside the repaired driver boundary | Provider context limits and planner `submit_plan` failures need the missing full request/transcript or an authorized live run to establish their cause. The independent targeted `generateWiki` path also omits `--update` and `-p` for existing pages (`src/generate.mjs:102–109`); it was not changed. The generic logs API returned HTTP 403 for scope `health:read`; owner event access succeeded. | Complete retained event above; `src/generate.mjs`; `total-recall api logs list system` |
 | 2026-11-09T20:55:06Z | Codex AUTO-REFRESH-01 | Run final full package suite in this checkout with disposable HOME, config and plugin state; inspect diff | `npm test`: 84 passed, zero failed, exit 0. Includes real fixture child completion and SIGTERM, saved queue resume, forced non-git skip, separate generation receipts and full output over 64 KiB. Fixtures and wrapper HOME removed. `total-recall git diff --check` passed. All owned commands ended. Ticked only the tested AUTO-REFRESH-01 items. No commit, push, install, send or live generation. | `test/auto-refresh.test.mjs`; full suite process exit 0, 2.81 seconds |
+| 2026-11-10T03:55Z | Claude Code (Opus 5.5) | Find the cause of oversized refresh prompts | total-recall refresh: 402 no credits on a 529,108-byte planner request; four uncapped changed-path windows (512 KB). Fixed by total-recall `.openwikiignore`; REFRESH-BUDGET-01 guard opened. OpenRouter credits need Greg. | `total-recall/openwiki/.refresh-attempt.json`; vendor `YCh`, `_ti`, `VNu` |
