@@ -3,9 +3,6 @@ type: workflow
 title: Documentation Generation
 description: Detailed workflow for generating and updating documentation in OpenWiki, including CLI commands and configuration.
 tags: [documentation, workflow, cli]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-09T21:19:30.784Z
 sources:
   - id: openwiki-source-6e6e0516c7e2cc93dd718b69
     resource: repo://cli.mjs
@@ -14,6 +11,9 @@ sources:
   - id: openwiki-source-f4d77d09b7f63148d1a8942e
     resource: repo://src/refresh.mjs
 generated: { by: "openwiki/0.7.3", at: "2026-11-09T21:19:30.784Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-09T23:36:22.965Z
 ---
 
 # Documentation Generation

@@ -1,12 +1,12 @@
 {
-  "startedAt": "2026-11-10T02:43:43.885Z",
-  "completedAt": "2026-11-10T02:43:45.974Z",
-  "sourceCommit": "2edfa40eb87cfdd71186668a6935bcd95a725b29",
-  "action": "partial",
+  "startedAt": "2026-11-10T18:06:36.991Z",
+  "completedAt": "2026-11-10T18:09:13.628Z",
+  "sourceCommit": "3162dbb0378a16096d798274d54e4d07d7ad1900",
+  "action": "refreshed",
   "mode": "update",
-  "exitCode": 1,
+  "exitCode": 0,
   "signal": null,
   "error": "",
-  "stdout": "",
-  "stderr": "Insufficient credits. Add more using https://openrouter.ai/settings/credits | metadata: {\"limit_source\":\"openrouter_credits\",\"remedy_hint\":\"Add credits at https://openrouter.ai/settings/credits, or lower max_tokens / prompt size to fit your remaining balance.\"}\n\nError Diagnostics\nopenRouterDebug: {\n  \"request\": {\n    \"bodyBytes\": 11744,\n    \"messageChars\": 6023,\n    \"messageCount\": 2,\n    \"method\": \"POST\",\n    \"model\": \"deepseek/deepseek-chat\",\n    \"stream\": false,\n    \"toolCount\": 5,\n    \"toolNames\": [\n      \"submit_plan\",\n      \"ls\",\n      \"read_file\",\n      \"glob\",\n      \"grep\"\n    ],\n    \"url\": \"https://openrouter.ai/api/v1/chat/completions\"\n  },\n  \"response\": {\n    \"bodyPreview\": \"{\\\"error\\\":{\\\"message\\\":\\\"Insufficient credits. Add more using https://openrouter.ai/settings/credits\\\",\\\"code\\\":402,\\\"metadata\\\":{\\\"limit_source\\\":\\\"openrouter_credits\\\",\\\"remedy_hint\\\":\\\"Add credits at https://openrouter.ai/settings/credits, or lower max_tokens / prompt size to fit your remaining balance.\\\"}}}\",\n    \"headers\": {\n      \"cf-ray\": \"a581b61f9fd7e773-DEN\",\n      \"content-type\": \"application/json\"\n    },\n    \"status\": 402,\n    \"statusText\": \"Payment Required\"\n  }\n}\n"
+  "stdout": "Ingesting from LangSmith…\nLangSmith is not configured for this repository.\nResuming repository wiki planning\nDocumenting page 1 of 4 · /openwiki/architecture/core-components.md\nDocumenting page 2 of 4 · /openwiki/integrations/mesh-vaults.md\nDocumenting page 3 of 4 · /openwiki/workflows/documentation-generation.md\nDocumenting page 4 of 4 · /openwiki/quickstart.md\nFinalizing repository wiki\n",
+  "stderr": ""
 }

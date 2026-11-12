@@ -6,6 +6,10 @@ tags: [knowledge-sharing, vaults, mesh-networks]
 verified:
   - by: openwiki/0.7.3
     at: 2026-11-09T23:36:22.965Z
+sources:
+  - id: openwiki-source-1cfb94e31884d0b7878011ae
+    resource: repo://src/mesh-vaults.mjs
+generated: { by: "openwiki/0.7.3", at: "2026-11-09T23:36:22.965Z" }
 ---
 
 # Mesh Vaults Integration
