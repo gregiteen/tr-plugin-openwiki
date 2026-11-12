@@ -91,3 +91,5 @@ OpenWiki is the central knowledge graph and documentation wiki engine for Total 
 - **TC-R5** Repair existing manifest parity for implemented `search`, `graph`, `generate`, `token` and `lint` commands using their actual flags/effects; verify the manifest against the executable command router. Do not declare unsupported `query`, `lint --fix` or `generate --focus` behavior.
 - **TC-R6** Prefer task-relevant seed lines and linked current evidence. Report interrupted or unverified generation separately from a completed projection. A generic navigation hit cannot pull unrelated pages into task context.
 - **TC-R7** Search nested workspace wiki pages within the provider's read limits and select their body text. Report the actual page count and resolve explicit local repository references to current source bytes.
+
+- **OW-SCOPE** Let the operator explicitly choose registered wikis for passage search and topology. Keep the selected workspace as the default and label the result scope.

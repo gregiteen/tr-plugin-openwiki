@@ -66,3 +66,5 @@ FLEET-01: replace the ambient discovery assertion with present/absent HOME-and-r
 5. Repair A-004 command declarations against the actual parsers and add executable-router/manifest parity coverage (TC-R5).
 6. Address A-005 with interrupted generation reporting and seed-line relevance. Verify the actual command route and linked source through owner tests (TC-R6).
 7. Address A-006 with nested task discovery and body-only passage selection. Verify nested page and current source retrieval against the live workspace (TC-R7).
+
+8. Add the explicit registered scope to native search and topology and validate both returned scopes using installed owner actions.

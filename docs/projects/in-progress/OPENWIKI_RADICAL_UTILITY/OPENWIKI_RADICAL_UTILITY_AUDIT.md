@@ -137,3 +137,7 @@ Implement TASK-CONTEXT-R1–R3 through this plugin's provider while core compose
 
 ### Decisions
 Expose `runtime.modules.context-provider` and `openwiki context <task>`. Return bounded passages, one-hop references, file/line/hash provenance and explicit freshness/coverage. Do not generate pages, build a giant source index or change credentials during retrieval.
+
+### OW-SCOPE, 2026-11-08
+
+The native Atlas always calls workspace search and checks that scope in the response. The preview's Global Brain directory contains no workspace passages for the test query. The same authenticated installed owner search with the already-supported registered scope scanned 191 hubs, found 303 matches and returned the requested two. Home has no control for that useful scope.

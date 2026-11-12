@@ -134,3 +134,5 @@ The command manifest mirrors the existing executable search/graph/generate/token
 The provider requests exact task-term matches from the owner search without suppressing adjacent anchors. Link expansion follows references on the matched line and ranks a linked passage behind its seed. The provider reports incomplete generation from the owner's existing run marker checks, and current source excerpts retain their own freshness and content hash.
 
 Task-only hub discovery traverses nested wiki directories under bounded page, depth and byte limits. The search and excerpt reader exclude YAML frontmatter from evidence. Relative and `repo://` source references share the same workspace containment checks.
+
+Atlas passes the existing `--all-vaults` option only after scope selection. The same runner validates the returned scope and clears old results on changes. Workspace hub indexing remains separate.
