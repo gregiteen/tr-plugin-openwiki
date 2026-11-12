@@ -72,3 +72,10 @@ The Upstream Watcher establishes an autonomous synchronization pipeline between 
 - Persistent upstream metadata resides at `~/.agent/skills/total-recall/config/openwiki-upstream.json`.
 - When custom paths are provided, state respects `TR_PLUGIN_STATE_DIR`.
 - No sensitive API credentials or authorization tokens are stored within state documents.
+
+## AUTO-REFRESH-01 — Auto-refresh succeeds and runs on every node
+
+Read the full failed output; fix the failing repositories at source; separate non-git brains; record generation commit and time per repository.
+## AUTO-REFRESH-01
+The refresh owner provides a read-only diagnostics mode. It reads task events through Total Recall's event service and reads local generator logs. Each generation attempt retains redacted stdout, stderr, exit code and signal in `openwiki/.refresh-attempt.json`. A separate `openwiki/.generation.json` stores the successfully generated source commit and completion time. Failed attempts never advance that receipt. Staleness uses the recorded commit range when available and retains the legacy time fallback. A non-git entry returns an explicit skip before credential resolution or generation. The CLI lists skips before failures, so the task output tail shows the failures. Synchronous and asynchronous execution share outcome validation and receipt persistence.
+`generationMode` reads the durable run mode before choosing the command. An unfinished init resumes as init. The driver never deletes the queue. Interrupted attempts remain due even during the recent-run interval. Diagnostics defaults to the latest task event and accepts `--slot <local-minute>` for a retained event. It uses the running host's `TR_PACKAGE_ROOT`, or the development package when run in this checkout.

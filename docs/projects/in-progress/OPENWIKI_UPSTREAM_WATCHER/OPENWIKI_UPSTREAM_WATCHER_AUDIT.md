@@ -77,3 +77,37 @@ The current refresh mechanism evaluates staleness against source code commit his
 
 ### F-004: Missing Manifest Background Task
 The plugin manifest does not declare a scheduled background task for periodic upstream release surveillance. Total Recall daemon task execution requires a formal entry in `plugin.json`.
+
+## AUTO-REFRESH-01 — Auto-refresh succeeds and runs on every node (2026-11-09)
+
+F16: auto-refresh failed on the Mac mini (2026-11-09 19:03, exit 1, alert sent); total-recall's wiki was last generated 2026-11-05 with 29 commits since; cloud and MacBook have no run or slot. The failure tail shows only three skipped personal brains, not the cause.
+## AUTO-REFRESH-01 — Local failure audit (2026-11-09)
+The operator limits this repair to this checkout. Metaharness owns commit and push. No live generation, sends, credential changes or installs are authorized.
+All five plan files were read before changes. AUTO-REFRESH-01 was absent from this revision. This section records the requested item without changing other work.
+`automations show plugin-tasks:5c49b6f3515142ff0b12 --local` reports exit 1 at 2026-11-09T20:31:37.106Z. The daemon log at `~/.agent/skills/total-recall/logs/system-2026-11-09.jsonl:22880` shows only skipped personal brains. The Automations scheduler retains only 2,000 output characters in task events. The generator subprocess output is discarded by the refresh driver. A skipped brain does not explain the failure.
+The report lists 69 registered entries, seven due repositories and 14 skipped entries. Interrupted markers remain in due repositories. The driver compares timestamps, omits generation commit, treats signal termination as exit zero in its asynchronous path, and does not include partial results in failure status.
+Read-only diagnostics must expose retained task events and complete available generator logs before a cause is claimed. New runs must retain output separately from the bounded task summary. Non-git directories must remain outside repository generation, including forced runs.
+Official references checked on 2026-11-09: [OpenWiki resume and modes](https://github.com/langchain-ai/openwiki#run-openwiki-directly), [Git revision ranges](https://git-scm.com/docs/git-rev-list), and [Node child processes](https://nodejs.org/api/child_process.html). The former OpenWiki operations page returned 404; the current README documents resume. The bundled generator's `--help` confirms `--init`, `--update`, and `-p`. Rerunning the same command resumes the saved queue. A signal gives a null exit code. A timestamp alone does not identify the source commit.
+### Failure evidence and cause
+The owner diagnostics command reads task events through `listVfsEvents`. Event `2026-11-09T20:31:37.106Z`, slot `2026-11-09T13:30`, has exit 1, `timed_out: false`, and duration 88,011 ms. Its complete retained tail contains these distinct errors:
+- Four repositories: `An interrupted OpenWiki init run already exists. Resume that run before starting update.`
+- Two repositories: `Repository planning worker exited without submit_plan.`
+- Provider metadata: `context_length_exceeded`.
+The driver selected update whenever a Markdown page existed. A partial initialization had already written a page, so each later refresh selected the wrong command. The driver also deleted `.run.json` when no page existed. The repair selects the saved init mode and preserves its queue in both cases.
+No legacy complete generator log exists at any of the 69 registered paths. The task event retained only its last 2,000 characters. Earlier events confirm this was a repeated init/update mismatch. The exact provider request and full planning transcript are unavailable. No paid rerun was authorized, so those separate errors are recorded without claiming a live repair.
+| Repository | Last generation attempt (UTC) | Successful generation commit/time |
+| --- | --- | --- |
+| total-recall | 2026-11-05T14:30:57.261Z | Unknown; interrupted marker |
+| tr-plugin-dsh | 2026-11-04T20:35:33.867Z | Unknown; interrupted init |
+| tr-plugin-embeddings | 2026-11-04T21:00:46.219Z | Unknown; interrupted init |
+| tr-plugin-image-generator | 2026-11-05T01:00:15.397Z | Unknown; interrupted init |
+| tr-plugin-marketing | 2026-11-04T22:34:02.858Z | Unknown; interrupted init |
+| tr-plugin-skill-manager | 2026-11-08T04:01:33.887Z | Unknown; no owner receipt |
+| tr-plugin-user-automations | 2026-11-08T05:03:05.024Z | Unknown; no owner receipt |
+These values come from `total-recall openwiki refresh --json`. They are attempt times, not proof of completed generation. New successful runs record `{commit, completedAt}` in each repository's `.generation.json`. Fixtures verify that interrupted and failed runs retain the prior receipt.
+
+### Refresh prompts sized by uncapped changed-path windows (2026-11-09)
+
+The cause of the "provider context limits" failures recorded by AUTO-REFRESH-01 is now known. The total-recall refresh after commit 2aec1b07 failed with OpenRouter 402 (no credits) on a planner request of 529,108 bytes (523,345 message characters, two messages). The headless planner prompt lists every changed path for each page update window, with no cap (`YCh` in vendor/openwiki.mjs; only the MCP `openwiki_begin` result caps at 200 paths). total-recall had four windows of about 1,700 paths each (512 KB), mostly deleted internal plans (`docs/projects/`) and generated skill copies (`.agent/`, `scaffold/.agent/`). Changed paths are filtered through `.openwikiignore` (`_ti`), and total-recall had none. Measured across all 58 repositories with a wiki: total-recall was the only one over 10 KB.
+- Fixed in total-recall: `.openwikiignore` for `docs/projects/` and `.agent/`; the four windows drop to about 126 KB together, and to one window after the next successful refresh. `scaffold/.agent/` stays in scope: existing claims cite the bundled plugins there, and ignoring it failed the refresh with "Evidence path is excluded by .openwikiignore".
+- Open (REFRESH-BUDGET-01): the headless driver sends the planner prompt with no size check. A refresh must measure its update windows before it starts the generator and stop with an explicit error naming the window sizes when they exceed a budget, instead of spending provider credit.
