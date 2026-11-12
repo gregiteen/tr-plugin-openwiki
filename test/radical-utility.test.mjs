@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { discoverLocalVaults, discoverAllHubs } from '../src/mesh-vaults.mjs';
 import { searchWikiHubs } from '../src/search.mjs';
 import { buildKnowledgeGraph, generateMermaidDiagram } from '../src/graph.mjs';
-import { getTokenStatus } from '../src/token.mjs';
+import { getTokenStatus, setTokenValue } from '../src/token.mjs';
 import { lintWikiHubs } from '../src/lint.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -86,16 +86,75 @@ test('radical-utility: buildKnowledgeGraph extracts nodes, edges, and valid Merm
   assert.ok(res.mermaid.startsWith('flowchart TD'), 'Mermaid string starts with flowchart TD');
 });
 
-test('radical-utility: getTokenStatus reports credential availability without leaking secrets', () => {
-  const res = getTokenStatus();
-  assert.ok(res.ok, 'Token status returns ok: true');
-  assert.ok(res.tokens.openrouter, 'Includes openrouter status');
-  assert.ok(res.tokens.google, 'Includes google status');
-  assert.equal(res.tokens.openrouter.key, 'OPENROUTER_API_KEY');
-  assert.equal(res.tokens.google.key, 'GOOGLE_API_KEY');
-  // Must not contain any token value
-  assert.equal(res.tokens.openrouter.value, undefined);
-  assert.equal(res.tokens.google.value, undefined);
+test('Mesh forwarding preserves literal arguments, limits, and generation preview', t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-mesh-arguments-'));
+  t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
+  const transport = `#!${process.execPath}
+const { spawnSync } = require('node:child_process');
+const args = process.argv.slice(2);
+if (args[0] === 'openwiki') console.log(JSON.stringify({ ok: true, args }));
+else if (args[1] === 'status') console.log(JSON.stringify({ nodes: [] }));
+else if (args[1] === 'exec') {
+  const shell = spawnSync('/bin/sh', ['-c', args[3]], { encoding: 'utf8' });
+  process.stdout.write(shell.stdout);
+  process.exitCode = shell.status ?? 1;
+} else process.exitCode = 1;
+`;
+  fs.writeFileSync(path.join(directory, 'total-recall'), transport, { mode: 0o700 });
+
+  const search = new URL('../src/search.mjs', import.meta.url).href;
+  const graph = new URL('../src/graph.mjs', import.meta.url).href;
+  const generate = new URL('../src/generate.mjs', import.meta.url).href;
+  const literal = "a 'quoted' phrase " + '$' + '(printf expanded)';
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
+    import { searchWikiHubs } from ${JSON.stringify(search)};
+    import { buildKnowledgeGraph } from ${JSON.stringify(graph)};
+    import { generateWiki } from ${JSON.stringify(generate)};
+    const literal = process.argv[1];
+    const peer = { node: 'test-peer' };
+    console.log(JSON.stringify(await Promise.all([
+      searchWikiHubs(literal, { ...peer, limit: 3 }),
+      buildKnowledgeGraph({ ...peer, format: literal }),
+      generateWiki({ ...peer, repo: literal, dryRun: true }),
+    ])));
+  `, literal], {
+    encoding: 'utf8',
+    env: { ...process.env, PATH: directory + path.delimiter + process.env.PATH },
+    timeout: 5000,
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(JSON.parse(result.stdout).map(receipt => receipt.args), [
+    ['openwiki', 'search', literal, '--limit', '3', '--json'],
+    ['openwiki', 'graph', '--format', literal, '--json'],
+    ['openwiki', 'generate', '--repo=' + literal, '--dry-run', '--json'],
+  ]);
+});
+
+test('token status uses saved Auth metadata and fails closed when it is unavailable', () => {
+  const result = getTokenStatus({ run(binary, args) {
+    assert.equal(binary, 'total-recall');
+    assert.deepEqual(args, ['auth', 'secret', 'list', '--json']);
+    return { status: 0, stdout: JSON.stringify({ keys: [
+      { key: 'OPENROUTER_API_KEY' }, { key: 'GOOGLE_API_KEY', set: false },
+    ] }) };
+  } });
+  assert.deepEqual(result.tokens.openrouter, { key: 'OPENROUTER_API_KEY', configured: true, status: 'configured' });
+  assert.deepEqual(result.tokens.google, { key: 'GOOGLE_API_KEY', configured: false, status: 'missing' });
+  assert.throws(() => getTokenStatus({ run: () => ({ status: 1 }) }), /metadata is unavailable/);
+  assert.throws(() => getTokenStatus({ run: () => ({ status: 0, stdout: '{}' }) }), /metadata is invalid/);
+});
+
+test('token writes accept only declared providers and pass the value on Auth stdin', () => {
+  const fixture = 'test-only-credential';
+  const result = setTokenValue('openrouter', fixture, { run(binary, args, options) {
+    assert.equal(binary, 'total-recall');
+    assert.deepEqual(args, ['auth', 'secret', 'set', 'OPENROUTER_API_KEY', '--stdin']);
+    assert.equal(options.input, fixture);
+    return { status: 0 };
+  } });
+  assert.equal(result.ok, true);
+  assert.equal(JSON.stringify(result).includes(fixture), false);
+  assert.throws(() => setTokenValue('other-key', fixture, { run() { assert.fail('Auth must not run'); } }), /Supported token providers/);
 });
 
 test('radical-utility: lintWikiHubs validates documentation and computes health score', async () => {
@@ -105,36 +164,6 @@ test('radical-utility: lintWikiHubs validates documentation and computes health 
   assert.ok(typeof res.totalHubs === 'number', 'Reports total hubs');
   assert.ok(typeof res.totalLinks === 'number', 'Reports total links');
   assert.ok(Array.isArray(res.issues), 'Returns issues array');
-});
-
-test('radical-utility: UI card declares 9 screens, scope switcher, SVG crest, and >=44px touch targets', () => {
-  const cardPath = path.resolve(__dirname, '..', 'ui', 'card.js');
-  const source = fs.readFileSync(cardPath, 'utf8');
-
-  // Verify screens
-  assert.ok(source.includes("id: 'hubs'"), 'Declares hubs screen');
-  assert.ok(source.includes("id: 'search'"), 'Declares search screen');
-  assert.ok(source.includes("id: 'graph'"), 'Declares graph screen');
-  assert.ok(source.includes("id: 'generate'"), 'Declares generate screen');
-  assert.ok(source.includes("id: 'refresh'"), 'Declares refresh screen');
-  assert.ok(source.includes("id: 'token'"), 'Declares token screen');
-  assert.ok(source.includes("id: 'lint'"), 'Declares lint screen');
-  assert.ok(source.includes("id: 'upstream'"), 'Declares upstream screen');
-  assert.ok(source.includes("id: 'config'"), 'Declares config screen');
-
-  // Verify scope control
-  assert.ok(source.includes('scope-select'), 'Includes scope select dropdown');
-  assert.ok(source.includes('All Vaults (Fleet)'), 'Includes all vaults fleet option');
-
-  // Verify SVG crest
-  assert.ok(source.includes('crest-svg'), 'Includes custom SVG brand crest');
-
-  // Verify touch targets
-  assert.ok(source.includes('min-height: 44px'), 'Includes min-height: 44px for comfortable touch targets');
-
-  // Verify zero emojis
-  const emojiRegex = /[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}\u{2700}-\u{27BF}]/u;
-  assert.ok(!emojiRegex.test(source), 'Card must not contain raw emoji characters');
 });
 
 test('radical-utility: daemon scheduled auto-refresh task and subcommand are configured', async () => {

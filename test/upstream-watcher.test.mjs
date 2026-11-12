@@ -73,7 +73,8 @@ test('upstream-watcher: state management reads default and writes atomic updates
 
   // Initial read when file does not exist
   const initial = readUpstreamState({ statePath });
-  assert.equal(initial.currentRecordedVersion, '0.7.2');
+  const build = JSON.parse(fs.readFileSync(new URL('../vendor/build.json', import.meta.url), 'utf8'));
+  assert.equal(initial.currentRecordedVersion, build.version);
   assert.equal(initial.lastCheckedAt, null);
 
   // Write new state

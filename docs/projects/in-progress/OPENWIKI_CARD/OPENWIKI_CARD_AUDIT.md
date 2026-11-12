@@ -107,3 +107,15 @@ Resolving findings A-001 through A-004 delivers a completely bespoke, highly fun
 - [x] Baseline tests run before any change (13/13 pass)
 - [x] Every finding has a severity and disposition
 - [x] `Audit Status` set to Complete on audited commit `650ffcb1daaf348398148caa81547500a4d22d0c`
+
+## OW-H01 Native wiki atlas and portable blocks
+
+The installed 0.1.10 manifest declares 16 CLI operations, a legacy card and a panel that expects raw command output or a direct dashboard fetch. The candidate frame supplies parsed JSON over its authenticated bridge and disables direct fetch. The panel's `save-token` event cannot use the single-key credential bridge with two declared credentials. Its fallback to memory results changes the source of the readout. The card and panel have no separate application consumer.
+
+Workspace `hubs`, `search`, `graph` and recorded `status` read owner data without generation or provider calls. The CLI declares JSON ingestion but its implementation emits human text even under `--json`. Token status treats ambient environment values as saved credentials, and the token setter accepts arbitrary names and command-line values. Mesh search, graph and generation interpolate dynamic arguments into a remote shell string. Remote generation also drops the dry-run flag.
+
+The owner baseline is `9d95c0f` on the Mini. Reviewed installed CLI metadata, candidate owner UI contract and current primary references. [OpenWiki upstream](https://github.com/langchain-ai/openwiki), [SSSS specification](https://github.com/gregiteen/ssss/blob/main/docs/ssss-spec.md), [DESIGN.md](https://github.com/google-labs-code/design.md).
+
+The candidate browser reached the atlas and revealed a discrepancy in the version sources. The watcher uses a hardcoded 0.7.2 when its state is missing. The owner build receipt identifies the shipped generator as 0.7.3. The user needs the actual bundled version and the last saved observation as separate fields.
+
+A browser smoke test also reached the searchbox but did not render a result after submission inside the script-only frame. The search control must call the bridge directly.

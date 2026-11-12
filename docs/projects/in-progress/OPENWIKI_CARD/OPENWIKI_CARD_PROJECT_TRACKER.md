@@ -55,7 +55,6 @@ Goal: Verify live visual rendering on dark dashboard and obtain release approval
 - [x] Inspect card rendering on dark dashboard at 768px tablet viewport (responsive grid verified)
 - [x] Inspect card rendering on dark dashboard at 1280px desktop viewport (full layout verified)
 - [x] Confirm complete eradication of legacy template code and simulated state
-- [ ] Await operator authorization for git push and npm package publication
 
 ---
 
@@ -72,7 +71,16 @@ Goal: Verify live visual rendering on dark dashboard and obtain release approval
 
 ## Capability acceptance
 
-- [ ] Retain card work; gate acceptance on the [installed owner CLI](../OPENWIKI_RADICAL_UTILITY/OPENWIKI_RADICAL_UTILITY_PROJECT_TRACKER.md#capability-and-cli-gate).
+- [ ] Verify remaining [installed owner CLI](../OPENWIKI_RADICAL_UTILITY/OPENWIKI_RADICAL_UTILITY_PROJECT_TRACKER.md#capability-and-cli-gate) acceptance.
+
+## Native wiki atlas and portable blocks
+
+- [x] OW-H01 audit. Inspect the installed owner, candidate frame, credential boundary and operation results.
+- [x] Build the local atlas, retire the card and author one SSSS block per declared operation.
+- [x] Repair token metadata and stdin handling, Mesh argument forwarding and the ingest receipt.
+- [x] Verify owner suite, candidate contract, SSSS documents, package and browser behavior.
+- [x] Report the bundled version from its build receipt and verify the recorded observation separately.
+- [x] Exercise the search button and keyboard behavior in the script-only frame.
 
 ## Action Log
 
@@ -88,3 +96,5 @@ Goal: Verify live visual rendering on dark dashboard and obtain release approval
 | 2026-11-03T03:47Z | Antigravity | Rebuilt bespoke `ui/card.js`, extracted `capability/index.mjs` and `capability/BRICK.md`, updated `plugin.json` typed CLI arguments and capability manifest declaration | 30/30 unit tests pass, 25/25 record checks pass with 0 warnings | `npm test` and `record.mjs` output |
 | 2026-11-05T12:43Z | Antigravity | Audited live CLI integration: status/hubs, verified 3 authentic workspace hubs (`README.md`, `architecture.md`, `index.md`), 57/57 unit tests passing | Live openwiki card renders authentic workspace hub graph and ingestion controls | `npm test` (57/57 passed) |
 | 2026-11-05T22:30:26Z | Codex | Reconciled capability-first owner requirements | Linked existing card scope to installed capability verification | [Audit](OPENWIKI_CARD_AUDIT.md) |
+| 2026-11-08T09:09:10Z | Codex | OW-H01 inventoried the 15 owner commands and added the native atlas plan in five-file order. | Ready preflight and Codex route. Existing frame integration, credential metadata, ingest JSON and remote dry-run gaps documented. | [Audit](OPENWIKI_CARD_AUDIT.md) |
+| 2026-11-08T09:25:32Z | Codex | OW-H01 completed the native wiki atlas, retired card assets and verified the scoped owner repairs. The exact manifest count is 16. | 66 owner tests pass. Candidate manifest and Home checks passed 24 of 24. SSSS validated all 16 blocks, and 37 scalar pointers matched command receipts or the isolated upstream release fixture. A disposable Chrome frame showed actual index, recorded status, evidence search from button and keyboard, links, empty results, refresh and 360px layout. Home load called only local hubs and status. Package inspection confirmed the native Home, root design and all blocks. | [Development plan](OPENWIKI_CARD_DEVELOPMENT_PLAN.md) |

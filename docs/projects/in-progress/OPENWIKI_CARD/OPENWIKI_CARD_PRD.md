@@ -40,3 +40,13 @@ The developer or autonomous agent operator needs an interactive console for know
 - **Tokens Only:** Author `ui/DESIGN.md` declaring the `--face-*` custom property block, binding `--text-primary` and `--border`.
 - **Ergonomics & Motion:** Minimum 44px touch targets on interactive buttons and complete `prefers-reduced-motion` compliance.
 - **Copy Integrity:** Ensure zero sentences end with prepositions across all copy.
+
+## OW-H01 Native wiki atlas and portable blocks
+
+- Browse discovered workspace wiki files, search passages with title, source and line provenance, and inspect actual documentation link topology.
+- Display recorded upstream state with explicit missing and unavailable states. Refresh workspace reads on request. Opening the atlas must make only local read calls.
+- Retire the legacy card and panel paths. Publish one independent SSSS page block for every owner CLI operation and use only verified safe output pointers.
+- Keep credential entry in Auth Settings and terminal writes on stdin. Preserve preview guarantees and literal arguments across Mesh delegation.
+- Offer a structured ingest receipt for preview and execution while preserving human-readable terminal output.
+- Report the generator version from the shipped build receipt and separately identify the last recorded upstream observation.
+- Trigger workspace search through both the button and Enter key in the script-only host frame.

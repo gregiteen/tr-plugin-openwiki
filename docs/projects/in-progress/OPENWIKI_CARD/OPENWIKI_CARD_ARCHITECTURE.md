@@ -76,3 +76,15 @@ All styling binds directly to standard theme properties:
 - Warning Tone: `var(--tone-warn, #f59e0b)`
 - Danger Tone: `var(--tone-danger, #ef4444)`
 All interactive elements maintain 44px minimum touch targets and respond to `prefers-reduced-motion` media queries.
+
+## OW-H01 Native wiki atlas and portable blocks
+
+The existing panel identity becomes the native Home. The module calls `host.run` with explicit workspace `hubs`, `search`, `graph` and recorded `status` arguments. It projects bounded results into text and structured lists. The graph uses real node labels and link endpoints. Each read has its own empty and failed state. Search is explicit and uses one positional argument plus a fixed result limit.
+
+The root `DESIGN.md` defines the atlas palette, type and layout. `ui/chunks/` holds one block per owner CLI operation. The atlas block references the panel. Status, counts, operation results and schema pointers are catalog metadata. Evidence passages and repository content stay in the authenticated panel.
+
+Credentials use the shared Auth Settings surface. Token status is based on Auth metadata and fails explicitly when metadata is unavailable. Only the two declared providers accept a terminal stdin write. The Mesh helper quotes each remote CLI argument and forwards generation dry-run. Ingest emits JSON only when requested and includes planned counts separately from completed imports.
+
+The status payload uses the packaged build receipt as the bundled-version source and the watcher file for observation metadata. The watcher starts from the bundle version when no recorded state exists.
+
+The search control dispatches the owner read from a click or Enter key. It uses the sandbox's message bridge without native form submission.

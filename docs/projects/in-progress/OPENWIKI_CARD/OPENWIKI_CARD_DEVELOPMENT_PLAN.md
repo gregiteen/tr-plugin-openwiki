@@ -36,3 +36,12 @@ This plan implements the complete architectural overhaul of `tr-openwiki-card`, 
 - Run `npm test` verifying all 13+ unit tests pass.
 - Run `record.mjs` verifying zero errors and zero card warnings.
 - Update Project Tracker Action Log with verification evidence.
+
+## OW-H01 Native wiki atlas and portable blocks
+
+1. Record owner operation inventory, safe output pointers and external reference review before code.
+2. Replace the card and broken panel with the local atlas. Keep Auth session verification and owner Settings credentials. Author root design and 16 independent blocks by hand.
+3. Correct token metadata and stdin boundaries, Mesh argument forwarding, and the ingest JSON receipt. Cover the regressions in owner tests.
+4. Validate the package, owner tests, candidate manifest and Home and every SSSS document on the Mini. Verify data pointers against real JSON from local reads, disposable previews or existing owner test fixtures. Run an isolated browser bridge check with actual wiki files and read-only owner commands.
+5. Read the actual build version in status and remove the watcher's stale default. Verify a missing watcher file, an observed version and the distinct UI labels.
+6. Exercise both search interactions under the candidate frame and retain its existing sandbox policy.
