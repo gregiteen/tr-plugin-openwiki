@@ -152,8 +152,9 @@ async function refreshCommand(args) {
   if (json) console.log(JSON.stringify(payload, null, 2));
   else {
     console.log(`OpenWiki refresh (${apply ? 'apply' : 'report'}): ${payload.counts.registered} registered, ${payload.counts.due} due (${payload.counts.uninitialized} uninitialized)`);
-    for (const r of reports) {
-      if (r.action === 'current') continue;
+    const routine = reports.filter(r => r.action !== 'current' && r.action !== 'failed');
+    // The daemon retains only the tail of this report.
+    for (const r of [...routine, ...failed]) {
       const age = r.uninitialized ? 'uninitialized' : (r.generatedAt ? `generated ${r.generatedAt.slice(0, 10)}` : 'never generated');
       console.log(`  ${r.action.padEnd(9)} ${r.name.padEnd(28)} ${age}${Number.isFinite(r.commitsSince) && r.commitsSince !== Infinity ? `, ${r.commitsSince} commits since` : ''}${r.reason ? ` — ${r.reason}` : ''}`);
     }

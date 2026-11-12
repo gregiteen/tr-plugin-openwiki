@@ -91,3 +91,7 @@ OpenWiki is the central knowledge graph and documentation wiki engine for Total 
 - **TC-R5** Repair existing manifest parity for implemented `search`, `graph`, `generate`, `token` and `lint` commands using their actual flags/effects; verify the manifest against the executable command router. Do not declare unsupported `query`, `lint --fix` or `generate --focus` behavior.
 - **TC-R6** Prefer task-relevant seed lines and linked current evidence. Report interrupted or unverified generation separately from a completed projection. A generic navigation hit cannot pull unrelated pages into task context.
 - **TC-R7** Search nested workspace wiki pages within the provider's read limits and select their body text. Report the actual page count and resolve explicit local repository references to current source bytes.
+
+## OW-A5 Scheduled failure evidence
+
+Keep the native generator's primary error and real process outcome in the existing refresh result. Bound error text and mask the credential supplied to the child. Place failed rows after routine rows so the scheduler can retain the current set of failures. Verify live wiki freshness only after a completed generation and page readback.

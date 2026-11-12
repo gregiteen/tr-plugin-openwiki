@@ -409,7 +409,7 @@ export async function refreshProjectAsync(project, {
     proc.stdout?.on('data', (d) => { stdout += d; });
     proc.stderr?.on('data', (d) => { stderr += d; });
     proc.on('error', (err) => resolve({ error: err, status: 1, stdout, stderr }));
-    proc.on('close', (status) => resolve({ status: status ?? 0, stdout, stderr }));
+    proc.on('close', (status, signal) => resolve({ status: status ?? 1, signal, stdout, stderr }));
   });
 
   const after = staleness(project.root, { git: spawnSync });
@@ -421,17 +421,14 @@ export async function refreshProjectAsync(project, {
     ? 'partial'
     : (advanced ? (uninitialized ? 'initialized' : 'refreshed') : 'unchanged');
 
-  const extractReason = (rawErr, rawOut) => {
-    if (result.error?.message) return result.error.message;
-    const combined = `${rawErr || ''}\n${rawOut || ''}`.trim();
-    if (!combined) return `exit ${exitCode}`;
-    const lines = combined.split('\n').map((l) => l.trim()).filter(Boolean);
-    const diag = lines.find((l) => l.includes('Error Diagnostics') || l.includes('exited without') || l.includes('Could not restore') || l.includes('Provider returned error') || l.includes('fetch failed'));
-    if (diag) return diag.replace(/^\[ERR\]\s*/, '');
-    const last = lines[lines.length - 1];
-    return last ? last.replace(/^\[ERR\]\s*/, '') : `exit ${exitCode}`;
-  };
-  const failReason = extractReason(result.stderr, result.stdout);
+  const diagnosticLines = output => output.split(/\r?\n/)
+    .map(line => line.trim().replace(/^\[ERR\]\s*/, ''))
+    .filter(line => line && line !== 'Error Diagnostics');
+  const reason = result.error?.message
+    || (result.signal ? 'generator stopped by ' + result.signal : diagnosticLines(result.stderr)[0])
+    || diagnosticLines(result.stdout).at(-1)
+    || 'exit ' + exitCode;
+  const failReason = (key ? reason.replaceAll(key, '[redacted]') : reason).slice(0, 240);
 
   if (exitCode !== 0 && !wrote) {
     return { ...project, action: 'failed', reason: failReason, exitCode, ...after };

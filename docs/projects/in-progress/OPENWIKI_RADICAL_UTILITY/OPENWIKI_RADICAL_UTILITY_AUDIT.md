@@ -137,3 +137,7 @@ Implement TASK-CONTEXT-R1–R3 through this plugin's provider while core compose
 
 ### Decisions
 Expose `runtime.modules.context-provider` and `openwiki context <task>`. Return bounded passages, one-hop references, file/line/hash provenance and explicit freshness/coverage. Do not generate pages, build a giant source index or change credentials during retrieval.
+
+## OW-A5 Scheduled refresh diagnostics
+
+The Nov 9 noon Mac mini refresh exited 1 after 185.55 seconds without a scheduler timeout. Its 2 KB event tail dropped the Total Recall row. The wiki was still due, with 29 commits since an interrupted marker and no plan in the checkpoint. The configured provider accepted the existing key on its account endpoint. The upstream native runner prints its error before a separate diagnostics heading. The plugin's asynchronous refresh currently prefers that heading and converts a signal-only close into status 0. Its fleet report puts skipped rows after failures. The owner baseline at `9d95c0f` passed 64 tests. [OpenWiki native run and resume](https://github.com/langchain-ai/openwiki) · [Node.js child process events](https://nodejs.org/api/child_process.html) · [OpenRouter key lookup](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key)

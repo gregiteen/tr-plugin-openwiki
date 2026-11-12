@@ -79,6 +79,11 @@ Kanban state returned to In Progress until these close.
 
 - [ ] **OW-A4:** Replace positional token input with verified Auth-only stdin setup, no ambient status fallback, and redacted CLI/settings failure handling.
 
+## OW-A5 Scheduled refresh diagnostics
+
+- [x] Verify the native error and signal readback and keep failures at the end of the fleet report.
+- [ ] Complete the Total Recall repository refresh and verify the generated pages and completion marker.
+
 ## 3. Action Log
 
 ### FLEET-01 owner execution
@@ -115,3 +120,5 @@ Kanban state returned to In Progress until these close.
 - `2026-11-05T22:25:12Z` — Codex: Audited FLEET-01 on the Mac mini; isolated npm test exit 1; native non-TTY help error exited 0; reduced brick verified without host. Recorded open owner verification and kept card work.
 - `2026-11-05` — Codex FLEET-01: Read owner five-file plans and current CLI/source boundaries. Reproduced isolated package baseline 56/57, exit 1. Read official Ink/Node/esbuild documentation; recorded owner-only authorization and shared Auth import failures in AUDIT → PRD → ARCHITECTURE → DEVELOPMENT_PLAN → PROJECT_TRACKER before source changes. No preflight receipt, credentials, card or fork changed.
 - `2026-11-05T23:47Z` — Codex, Mac mini. `npm test` passed 64/64. Disposable HOME discovers only the scoped projects and refuses to imply a global vault. The rebuilt generator returns native headless help and invalid-argument failure. Paid generation, real ingestion and scheduled receipts remain separate gates.
+- `2026-11-09T19:25Z` — Codex, Mac mini. Opened OW-A5 in the five-file plan and saved `facts-2781cbe9`. Baseline passed 64/64. The noon receipt hit its output cap. Auth provider key readback passed. The actual planner exception and a completed refresh remain unverified.
+- `2026-11-09T19:26Z` — Codex, Mac mini. Both child-process regressions failed before the fix. The candidate preserved the primary error, redacted the supplied credential, reported a signaled child as failed and moved failed rows after routine ones. The full owner suite passed 66/66. The read-only candidate confirmed Total Recall still due at 29 commits. A live targeted generation and page verification remain open pending authorization for the configured metered route.
