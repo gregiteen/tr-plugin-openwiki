@@ -5,7 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { hasWiki, isDue, readProjects, refreshProject, resolveGenerator, resolveKey, staleness } from '../src/refresh.mjs';
+import { hasWiki, isDue, readProjects, refreshProject, refreshProjectAsync, resolveGenerator, resolveKey, staleness } from '../src/refresh.mjs';
 
 // These pin the failure the capability exists to end: pages that rot while every
 // command involved reports success. A refresh is only real if the generated
@@ -35,6 +35,29 @@ function gitStub({ commits = 3, head = 'abc123', lastChange = '2026-01-01T00:00:
     return { status: 1, stdout: '', error: null };
   };
 }
+
+test('async refresh keeps the native error and redacts the supplied credential', async t => {
+  const p = project(t);
+  const key = 'disposable-credential';
+  const script = 'process.stderr.write("Planner rejected " + process.env.OPENROUTER_API_KEY + "\\n\\nError Diagnostics\\nStatus: 400\\n"); process.exitCode = 1;';
+  const result = await refreshProjectAsync(p, {
+    key, provider: 'openrouter', binary: process.execPath, binaryArgs: ['-e', script, '--'],
+  });
+  assert.equal(result.action, 'failed');
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.reason, 'Planner rejected [REDACTED]');
+  assert.equal(fs.readFileSync(path.join(p.root, 'openwiki', 'architecture.md'), 'utf8'), '# Architecture\n');
+});
+
+test('async refresh reports a terminated generator as a failed child', async t => {
+  const result = await refreshProjectAsync(project(t), {
+    key: 'disposable-credential', provider: 'openrouter', binary: process.execPath,
+    binaryArgs: ['-e', 'process.kill(process.pid, "SIGTERM")', '--'],
+  });
+  assert.equal(result.action, 'failed');
+  assert.equal(result.exitCode, 1);
+  assert.equal(result.reason, 'generator stopped by SIGTERM');
+});
 
 test('a repository with no generated pages is initialized with --init', t => {
   const p = project(t, { wiki: false });

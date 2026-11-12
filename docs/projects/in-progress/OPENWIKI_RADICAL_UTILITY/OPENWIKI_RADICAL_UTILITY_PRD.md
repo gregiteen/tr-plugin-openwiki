@@ -93,3 +93,7 @@ OpenWiki is the central knowledge graph and documentation wiki engine for Total 
 - **TC-R7** Search nested workspace wiki pages within the provider's read limits and select their body text. Report the actual page count and resolve explicit local repository references to current source bytes.
 
 - **OW-SCOPE** Let the operator explicitly choose registered wikis for passage search and topology. Keep the selected workspace as the default and label the result scope.
+
+## OW-A5 Scheduled failure evidence
+
+Keep the native generator's primary error and real process outcome in the existing refresh result. Bound error text and mask the credential supplied to the child. Place failed rows after routine rows so the scheduler can retain the current set of failures. Verify live wiki freshness only after a completed generation and page readback.

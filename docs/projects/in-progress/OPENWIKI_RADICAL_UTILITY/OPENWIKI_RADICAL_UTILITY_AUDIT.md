@@ -141,3 +141,7 @@ Expose `runtime.modules.context-provider` and `openwiki context <task>`. Return 
 ### OW-SCOPE, 2026-11-08
 
 The native Atlas always calls workspace search and checks that scope in the response. The preview's Global Brain directory contains no workspace passages for the test query. The same authenticated installed owner search with the already-supported registered scope scanned 191 hubs, found 303 matches and returned the requested two. Home has no control for that useful scope.
+
+## OW-A5 Scheduled refresh diagnostics
+
+The Nov 9 noon Mac mini refresh exited 1 after 185.55 seconds without a scheduler timeout. Its 2 KB event tail dropped the Total Recall row. The wiki was still due, with 29 commits since an interrupted marker and no plan in the checkpoint. The configured provider accepted the existing key on its account endpoint. The upstream native runner prints its error before a separate diagnostics heading. The plugin's asynchronous refresh currently prefers that heading and converts a signal-only close into status 0. Its fleet report puts skipped rows after failures. The owner baseline at `9d95c0f` passed 64 tests. [OpenWiki native run and resume](https://github.com/langchain-ai/openwiki) · [Node.js child process events](https://nodejs.org/api/child_process.html) · [OpenRouter key lookup](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key)

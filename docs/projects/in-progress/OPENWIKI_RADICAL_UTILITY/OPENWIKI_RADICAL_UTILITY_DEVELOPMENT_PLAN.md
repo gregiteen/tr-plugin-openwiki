@@ -68,3 +68,9 @@ FLEET-01: replace the ambient discovery assertion with present/absent HOME-and-r
 7. Address A-006 with nested task discovery and body-only passage selection. Verify nested page and current source retrieval against the live workspace (TC-R7).
 
 8. Add the explicit registered scope to native search and topology and validate both returned scopes using installed owner actions.
+
+## OW-A5 Verification sequence
+
+1. Verify the noon scheduler receipt, the current checkpoint, the official native runner contract and the isolated owner baseline.
+2. Reproduce stderr and signal cases using disposable child processes. Fix the asynchronous report and prioritize failed rows in the human report. Run the owner suite and exercise the candidate's targeted read-only command.
+3. Keep a single-repository generation and final page verification open until a metered run is authorized.

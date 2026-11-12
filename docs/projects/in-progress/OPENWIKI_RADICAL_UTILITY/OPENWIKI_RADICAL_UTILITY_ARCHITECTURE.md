@@ -136,3 +136,7 @@ The provider requests exact task-term matches from the owner search without supp
 Task-only hub discovery traverses nested wiki directories under bounded page, depth and byte limits. The search and excerpt reader exclude YAML frontmatter from evidence. Relative and `repo://` source references share the same workspace containment checks.
 
 Atlas passes the existing `--all-vaults` option only after scope selection. The same runner validates the returned scope and clears old results on changes. Workspace hub indexing remains separate.
+
+## OW-A5 Diagnostic ownership
+
+OpenWiki owns the child exit and per-repository report. Preserve native stderr before diagnostic headings and distinguish a signal from exit 0. Use the existing report and scheduler receipt contract. Retain current generation, checkpoint and credential routing.
