@@ -3,13 +3,13 @@ type: integration
 title: Mesh Vaults Integration  
 description: Implements multi-vault discovery and mesh network integration for OpenWiki, enabling distributed knowledge sharing across local repositories and live peers.
 tags: [knowledge-sharing, vaults, mesh-networks]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-09T23:36:22.965Z
 sources:
   - id: openwiki-source-1cfb94e31884d0b7878011ae
     resource: repo://src/mesh-vaults.mjs
 generated: { by: "openwiki/0.7.3", at: "2026-11-09T23:36:22.965Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-12T21:37:35.299Z
 ---
 
 # Mesh Vaults Integration

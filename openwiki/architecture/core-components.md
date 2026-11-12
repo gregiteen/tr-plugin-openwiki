@@ -3,10 +3,9 @@ type: architecture
 title: Core Architecture Components
 description: Key components and their interactions in the system architecture.
 tags: [architecture, components]
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-09T23:36:22.965Z
 sources:
+  - id: openwiki-source-f7c9f1e2c6d13db13bb22e16
+    resource: repo://src/bootstrap.mjs
   - id: openwiki-source-f59291a2a50e9820058621ad
     resource: repo://src/config.mjs
   - id: openwiki-source-f658c299cd15330b7c6276b6
@@ -19,7 +18,14 @@ sources:
     resource: repo://src/refresh.mjs
   - id: openwiki-source-405b77c64382ed9782b86c5a
     resource: repo://src/upstream-watcher.mjs
+  - id: openwiki-source-7ff8673f93f2994769acda1a
+    resource: repo://test/auto-refresh.test.mjs
+  - id: openwiki-source-79c7c1b023abcfd6f7f192f1
+    resource: repo://test/bootstrap.test.mjs
 generated: { by: "openwiki/0.7.3", at: "2026-11-09T23:36:22.965Z" }
+verified:
+  - by: openwiki/0.7.3
+    at: 2026-11-12T21:37:35.299Z
 ---
 
 # Core Architecture Components
