@@ -136,3 +136,18 @@ Measured locally:
 - Claims: evidence versions are whole-file hashes (`repo-file-v1:sha256:…`). portfolio-site has 9 claims citing `package.json`; a pin bump makes them stale and forces their pages to be re-verified. The 2026-11-13 refresh of portfolio-site worked on 6 of 10 pages; three changed only their `verified.at` date.
 - Model: code hardcodes `deepseek/deepseek-chat` ($0.257/M in, $1.029/M out on 2026-11-14), although this project's earlier PRD (OPENWIKI_CONFIG_AND_CHEAP_MODEL_ROUTING) specified `deepseek/deepseek-v4.1-flash` ($0.051/M in, $0.203/M out). No config file exists on the Mac mini.
 - Concurrency: the plugin dispatches 8 repositories at once; it leaves page concurrency at OpenWiki's default of 1.
+
+## REFRESH-COST-03 — Wikis on repositories that are not the operator's code (2026-11-14)
+
+The refresh treats every entry in the Total Recall project registry as a repository to document. Registration only means the repository has a brain. On 2026-11-12 an agent answered "UNREGISTERED REPOS HUH?" by running `brain register` on every unregistered folder under `~/github`, including two upstream clones and two backups. The 30-minute refresh then wrote wikis for them that night. Earlier registrations had already added forks and another upstream clone.
+
+| Repository | What it is | Wiki before this fix |
+|---|---|---|
+| hermes-agent | upstream clone (NousResearch), Hermes's dev checkout | interrupted creation, due to be created again |
+| pi | upstream clone (earendil-works) | 9 pages, 2026-11-13 |
+| deepseek-harness | deepseek-ai origin; 22 of 22,436 commits are the operator's | 10 pages |
+| documenso, headscale, opencode, openwiki | operator's forks; 1–11 operator commits on top of 193–4,398 upstream | 2–30 pages each |
+| ssss.pre-rewrite.bak, total-recall.pre-rewrite.bak | frozen backups | 19 and 11 pages |
+| tr-plugin-test-scaffold-probe | test scaffold with a placeholder remote | 2 pages |
+
+Registration also wrote `AGENTS.md`, `.gitignore`, `INSTRUCTIONS.md` and `.agent/` into the hermes-agent and pi clones, uncommitted. There were two more ways to get a wiki: the refresh created one for any registered project without pages, and `generate` documented the current folder when given no `--repo`.

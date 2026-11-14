@@ -47,7 +47,8 @@ test('saves and loads configuration atomically', (t) => {
     model: 'gemini-2.5-flash-lite',
     fallback_model: 'gemini-2.5-flash',
     max_tokens: 8192,
-    timeout_ms: 180000
+    timeout_ms: 180000,
+    exclude: ['/tmp/upstream-clone']
   };
   saveOpenWikiConfig(custom, { configPath });
   const loaded = loadOpenWikiConfig({ configPath });

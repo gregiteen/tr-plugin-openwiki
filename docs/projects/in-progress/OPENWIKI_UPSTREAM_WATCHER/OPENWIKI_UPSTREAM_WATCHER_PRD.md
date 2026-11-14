@@ -63,3 +63,10 @@ The scheduled refresh runs only on a node an operator selects. An incomplete gen
 ## REFRESH-COST-02 — Refresh on a schedule, from real changes, with a chosen model
 
 Documentation refreshes run only from the scheduled task on one operator-selected node, once a night per repository; commits and session starts never start one. Version pins, lockfiles, generated instruction files and copied skill folders are outside the wiki: each refresh keeps a managed default block in the repository's `.openwikiignore` (never ignoring a path an existing Claim cites), and staleness ignores commits that touch only those paths. At most two repositories refresh at once. The model comes only from operator configuration; with none configured, a refresh stops with an explicit error and spends nothing.
+
+## REFRESH-COST-03 — Wikis only for the operator's own repositories
+
+- The operator keeps an exclude list of repository roots. The refresh, `propagate` and `generate` never touch those roots.
+- The refresh only updates finished wikis. It never creates a wiki or finishes an interrupted creation, even with `--force`. Only an explicit `openwiki generate` creates one.
+- `openwiki exclude [<name|path>...] [--remove] [--json]` lists, adds and removes entries. `config reset` keeps the list.
+- The refresh report shows excluded repositories and repositories without a finished wiki separately from due ones.

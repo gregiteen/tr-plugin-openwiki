@@ -4,9 +4,12 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
-import { DEFAULT_IGNORES, buildGeneratorInvocation, effectiveIgnores, ensureDefaultIgnores, generationMode, ignoreMatches, ignorePathspecs, isDue, refreshProject, refreshProjectAsync, staleness, versionOnlyCommits } from '../src/refresh.mjs';
+import { DEFAULT_IGNORES, EXCLUDED, NO_WIKI, buildGeneratorInvocation, effectiveIgnores, ensureDefaultIgnores, generationMode, ignoreMatches, ignorePathspecs, isDue, readProjects, refreshProject, refreshProjectAsync, staleness, versionOnlyCommits } from '../src/refresh.mjs';
 import { refreshDiagnostics } from '../src/refresh-diagnostics.mjs';
-import { autoRefreshBudgetMs, refreshCommand, scheduleCommand } from '../cli.mjs';
+import { loadOpenWikiConfig, resetOpenWikiConfig, setExcludedRoots } from '../src/config.mjs';
+import { generateWiki } from '../src/generate.mjs';
+import { propagateUpdates } from '../src/upstream-watcher.mjs';
+import { autoRefreshBudgetMs, excludeCommand, refreshCommand, scheduleCommand } from '../cli.mjs';
 
 const commit = 'a'.repeat(40), nextCommit = 'b'.repeat(40);
 const completedAt = '2026-11-09T22:00:00.000Z';
@@ -67,12 +70,14 @@ for (const pages of [true, false]) {
       json(p.root, '.run.json', saved);
       json(p.root, '.last-update.json', { updatedAt: completedAt, status: 'interrupted' });
       assert.equal(generationMode(p.root), 'init');
-      const held = isDue(p, { git: gitStub, now: Date.parse(completedAt) });
-      assert.equal(held.due, false, 'An interrupted run waits the refresh interval before it is retried');
-      assert.equal(held.held, true);
-      const due = isDue(p, { git: gitStub, now: Date.parse(completedAt) + SIX_HOURS + 1 });
-      assert.equal(due.due, true, 'An interrupted run resumes once the interval has passed');
-      assert.equal(due.reason, pages ? 'resume incomplete generation' : 'uninitialized (missing openwiki/ pages)');
+      // The refresh never resumes a creation: only `openwiki generate` does.
+      for (const now of [Date.parse(completedAt), Date.parse(completedAt) + SIX_HOURS + 1]) {
+        const state = isDue(p, { git: gitStub, now });
+        assert.equal(state.due, false, 'An interrupted creation is never resumed by the refresh');
+        assert.equal(state.uninitialized, true);
+        assert.equal(state.reason, NO_WIKI);
+      }
+      assert.equal(isDue(p, { git: gitStub, force: true }).due, false, '--force does not create a wiki either');
       const check = args => {
         assert.ok(args.includes('--init'));
         assert.ok(!args.includes('--update'));
@@ -229,6 +234,12 @@ async function capture(work) {
   try { await work(output); } finally { console.log = log; process.exitCode = exitCode; }
 }
 
+async function quiet(work) {
+  const log = console.log, error = console.error;
+  console.log = () => {}; console.error = () => {};
+  try { return await work(); } finally { console.log = log; console.error = error; }
+}
+
 test('CLI continues after a thrown project failure and makes partial results nonzero', async t => {
   const projects = [fixture(t), fixture(t), fixture(t)];
   await capture(async () => {
@@ -297,13 +308,102 @@ test('an attempt killed before it ends still holds the next retry for the interv
   assert.equal(isDue(p, { git: gitStub, now: Date.parse(completedAt) + SIX_HOURS + 1 }).due, true);
 });
 
-test('a failed initialization is not retried on every slot', t => {
+test('a failed initialization is never retried by the refresh', t => {
   const p = fixture(t, { pages: false });
   json(p.root, '.refresh-attempt.json', { startedAt: completedAt, action: 'failed' });
   const held = isDue(p, { git: gitStub, now: Date.parse(completedAt) + 60 * 1000 });
   assert.equal(held.due, false);
   assert.equal(held.uninitialized, true);
-  assert.equal(isDue(p, { git: gitStub, now: Date.parse(completedAt) + SIX_HOURS + 1 }).due, true);
+  assert.equal(isDue(p, { git: gitStub, now: Date.parse(completedAt) + SIX_HOURS + 1 }).due, false);
+});
+
+// REFRESH-COST-03: wikis only for the operator's own repositories.
+
+test('a registered repository with no wiki is reported, never created', async t => {
+  const p = fixture(t, { pages: false });
+  let refreshed = 0;
+  const payload = await quiet(() => refreshCommand(['--apply', '--json'], {
+    read: () => [p], dueFor: (project, options) => isDue(project, { ...options, git: gitStub }),
+    refresh: async () => { refreshed++; return { action: 'initialized' }; },
+    getKey: () => ({ key: 'fixture-secret', from: 'fixture' }),
+  }));
+  assert.equal(refreshed, 0, 'No generator runs for a repository without a wiki');
+  assert.equal(payload.reports[0].action, 'no-wiki');
+  assert.equal(payload.counts.due, 0);
+  assert.equal(payload.counts.uninitialized, 1);
+});
+
+test('an excluded repository is never refreshed, even when stale or forced', async t => {
+  const p = { ...fixture(t), excluded: true };
+  assert.deepEqual(isDue(p, { git: gitStub, force: true }), { due: false, excluded: true, reason: EXCLUDED });
+  let refreshed = 0;
+  const payload = await quiet(() => refreshCommand(['--apply', '--force', '--json'], {
+    read: () => [p], dueFor: (project, options) => isDue(project, { ...options, git: gitStub }),
+    refresh: async () => { refreshed++; return { action: 'refreshed' }; },
+    getKey: () => ({ key: 'fixture-secret', from: 'fixture' }),
+  }));
+  assert.equal(refreshed, 0);
+  assert.equal(payload.reports[0].action, 'excluded');
+  assert.equal(payload.counts.excluded, 1);
+  assert.equal(payload.counts.withPages, 0);
+});
+
+test('readProjects marks excluded roots and keeps everything else', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-exclude-registry-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const registry = path.join(dir, 'registry.json');
+  const mine = path.join(dir, 'mine'), clone = path.join(dir, 'clone');
+  fs.writeFileSync(registry, JSON.stringify([{ name: 'mine', path: mine }, { name: 'clone', path: clone }]));
+  const projects = readProjects({ registry, exclude: [clone] });
+  assert.deepEqual(projects.map((p) => [p.name, p.excluded]), [['mine', false], ['clone', true]]);
+});
+
+test('openwiki exclude adds by name or path, lists, and removes', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-exclude-cmd-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const configPath = path.join(dir, 'openwiki.json');
+  fs.writeFileSync(configPath, JSON.stringify({ provider: 'openrouter', model: 'fixture/model' }));
+  const clone = path.join(dir, 'clone'), backup = path.join(dir, 'backup.bak');
+  const deps = {
+    read: () => [{ name: 'clone', root: clone }],
+    load: () => loadOpenWikiConfig({ configPath }),
+    save: (roots) => setExcludedRoots(roots, { configPath }),
+  };
+  let payload = await quiet(() => excludeCommand(['clone', backup, '--json'], deps));
+  assert.deepEqual(payload.exclude, [backup, clone].sort());
+  assert.equal(loadOpenWikiConfig({ configPath }).model, 'fixture/model', 'Other settings survive');
+  payload = await quiet(() => excludeCommand(['--json'], deps));
+  assert.equal(payload.changed, false);
+  assert.equal(payload.exclude.length, 2);
+  payload = await quiet(() => excludeCommand(['clone', '--remove', '--json'], deps));
+  assert.deepEqual(payload.exclude, [backup]);
+  const exitCode = process.exitCode;
+  payload = await quiet(() => excludeCommand(['not-registered', '--json'], deps));
+  assert.equal(payload, undefined, 'A bare name that is not registered is refused');
+  assert.equal(process.exitCode, 1);
+  process.exitCode = exitCode;
+  // A config reset keeps the list.
+  resetOpenWikiConfig({ configPath });
+  assert.deepEqual(loadOpenWikiConfig({ configPath }).exclude, [backup]);
+});
+
+test('generate refuses an excluded repository', async t => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-exclude-generate-'));
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const saved = fs.readFileSync(process.env.OPENWIKI_CONFIG_PATH, 'utf8');
+  t.after(() => fs.writeFileSync(process.env.OPENWIKI_CONFIG_PATH, saved));
+  setExcludedRoots([root]);
+  await assert.rejects(generateWiki({ targetPath: root, dryRun: true }), /excluded from OpenWiki/);
+});
+
+test('propagation skips excluded repositories and unfinished wikis', async t => {
+  const mine = fixture(t), clone = { ...fixture(t), excluded: true }, unfinished = fixture(t, { pages: false });
+  const payload = await propagateUpdates({
+    dryRun: true,
+    statePath: path.join(configHome, 'upstream-state.json'),
+    projectsReader: () => [mine, clone, unfinished],
+  });
+  assert.deepEqual(payload.reports.map((r) => r.name), [mine.name]);
 });
 
 for (const asyncRun of [false, true]) {

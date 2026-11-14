@@ -83,3 +83,11 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 5. Nightly schedule and `openwiki schedule` placement command; select the Mac mini, where the checkouts live.
 6. portfolio-site session-start hook ingests only.
 7. Full suites; reinstall both plugins; verify placement, report and a commit that starts nothing; push.
+
+## REFRESH-COST-03
+1. Config `exclude` list that survives `config set` and `config reset`.
+2. `readProjects` marks excluded roots; `isDue` never makes an excluded project or one without a finished wiki due, `--force` included.
+3. `refresh` reports `excluded` and `no-wiki`; `propagate` skips both; `generate` refuses excluded roots.
+4. `openwiki exclude` command and manifest entry; version 0.4.0.
+5. Tests: refresh never creates, excluded never refreshed, registry marking, the command, generate refusal, propagation filter.
+6. On the Mac mini: exclude the upstream clones, forks and the deepseek-harness clone. Unregister the backups, the test probe and the hermes-agent and pi clones from Total Recall. Remove what registration wrote into hermes-agent and pi.
