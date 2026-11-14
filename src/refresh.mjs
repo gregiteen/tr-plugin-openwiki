@@ -391,6 +391,7 @@ export function refreshProject(project, {
   }
 
   const startedAt = now;
+  writeReceipt(project.root, '.refresh-started.json', { startedAt: new Date(startedAt).toISOString(), sourceCommit: before.head || null });
   const result = run(command, cmdArgs, {
     cwd: project.root,
     env: childEnv,
@@ -449,6 +450,7 @@ export async function refreshProjectAsync(project, {
   }
 
   const startedAt = now;
+  writeReceipt(project.root, '.refresh-started.json', { startedAt: new Date(startedAt).toISOString(), sourceCommit: before.head || null });
   const result = await new Promise((resolve) => {
     const proc = spawnProcess(command, cmdArgs, {
       cwd: project.root,
@@ -465,22 +467,49 @@ export async function refreshProjectAsync(project, {
   return finishRefresh(project, { before, result, git, key, mode, startedAt, via, clock });
 }
 
-/** Is a refresh due for this project under the configured interval? */
+/**
+ * Start time (ms) of the latest generation attempt, or NaN when none is recorded.
+ * `.refresh-started.json` is written before the generator runs, so an attempt
+ * the task runner killed still counts; the other two are written by the
+ * generator when it begins and by the driver when an attempt ends.
+ */
+export function lastAttemptStart(root, generatedAt = null) {
+  const times = [
+    readJson(path.join(root, 'openwiki', '.refresh-started.json'))?.startedAt,
+    readJson(path.join(root, 'openwiki', '.refresh-attempt.json'))?.startedAt,
+    generatedAt,
+  ].map((value) => (typeof value === 'string' ? Date.parse(value) : NaN)).filter(Number.isFinite);
+  return times.length ? Math.max(...times) : NaN;
+}
+
+/**
+ * Is a refresh due for this project under the configured interval?
+ *
+ * Every attempt, including a retry of an interrupted or failed one, waits the
+ * full interval after the previous attempt began. Retrying an interrupted run
+ * on every scheduler slot spent about $10 a day on 2026-11-12/13: the task
+ * runner killed the same generations every 30 minutes and they never finished.
+ */
 export function isDue(project, { lockMs = DEFAULT_LOCK_MS, now = Date.now(), git = gitRun, force = false } = {}) {
   if (!isGitRepo(project.root, { git })) {
     return { due: false, skipped: true, reason: 'not a git repository' };
   }
   const state = staleness(project.root, { git });
   if (force) return { due: true, uninitialized: !hasWiki(project.root), ...state };
+  const last = lastAttemptStart(project.root, state.generatedAt);
+  const retryAt = Number.isFinite(last) && now - last < lockMs ? new Date(last + lockMs).toISOString() : null;
   if (!hasWiki(project.root)) {
+    if (retryAt) return { due: false, held: true, uninitialized: true, reason: `initialization attempted recently; next attempt after ${retryAt}`, ...state };
     return { due: true, uninitialized: true, reason: 'uninitialized (missing openwiki/ pages)', ...state };
   }
   if (!state.stale) return { due: false, ...state };
-  if (state.generatedStatus === 'interrupted' || stillGenerating(project.root)) return { due: true, reason: 'resume incomplete generation', ...state };
-  if (state.generatedAt) {
-    const at = Date.parse(state.generatedAt);
-    if (Number.isFinite(at) && now - at < lockMs) return { due: false, reason: 'refreshed recently', ...state };
+  const incomplete = state.generatedStatus === 'interrupted' || stillGenerating(project.root);
+  if (retryAt) {
+    return incomplete
+      ? { due: false, held: true, reason: `incomplete generation attempted recently; resumes after ${retryAt}`, ...state }
+      : { due: false, reason: 'refreshed recently', ...state };
   }
+  if (incomplete) return { due: true, reason: 'resume incomplete generation', ...state };
   return { due: true, ...state };
 }
 

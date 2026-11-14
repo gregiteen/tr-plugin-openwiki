@@ -67,3 +67,10 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 4. Keep non-git personal brains outside repository generation, including force.
 5. Record each successful repository generation commit and completion time. Preserve the receipt on failure and use the commit for staleness.
 6. Add disposable fixtures for each behavior. Run `npm test` in this checkout. Append commands and results to the Action Log. Do not commit or push.
+
+## REFRESH-COST-01
+1. Stop: set `auto-refresh` placement to `selected-node`; reinstall; confirm `unplaced` (done 2026-11-13).
+2. Record each attempt's start before the generator runs; back off interrupted runs by the refresh interval.
+3. Add a dispatch budget to `refresh --apply`; pass it from `auto-refresh`.
+4. Stop dispatching after a credit refusal.
+5. Fixtures for each behavior; full `npm test`; reinstall; confirm `refresh` reports the interrupted repositories as held.

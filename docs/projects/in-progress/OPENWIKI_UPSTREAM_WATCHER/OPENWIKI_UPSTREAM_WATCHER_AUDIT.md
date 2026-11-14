@@ -111,3 +111,16 @@ These values come from `total-recall openwiki refresh --json`. They are attempt 
 The cause of the "provider context limits" failures recorded by AUTO-REFRESH-01 is now known. The total-recall refresh after commit 2aec1b07 failed with OpenRouter 402 (no credits) on a planner request of 529,108 bytes (523,345 message characters, two messages). The headless planner prompt lists every changed path for each page update window, with no cap (`YCh` in vendor/openwiki.mjs; only the MCP `openwiki_begin` result caps at 200 paths). total-recall had four windows of about 1,700 paths each (512 KB), mostly deleted internal plans (`docs/projects/`) and generated skill copies (`.agent/`, `scaffold/.agent/`). Changed paths are filtered through `.openwikiignore` (`_ti`), and total-recall had none. Measured across all 58 repositories with a wiki: total-recall was the only one over 10 KB.
 - Fixed in total-recall: `.openwikiignore` for `docs/projects/` and `.agent/`; the four windows drop to about 126 KB together, and to one window after the next successful refresh. `scaffold/.agent/` stays in scope: existing claims cite the bundled plugins there, and ignoring it failed the refresh with "Evidence path is excluded by .openwikiignore".
 - Open (REFRESH-BUDGET-01): the headless driver sends the planner prompt with no size check. A refresh must measure its update windows before it starts the generator and stop with an explicit error naming the window sizes when they exceed a budget, instead of spending provider credit.
+
+## REFRESH-COST-01 — Auto-refresh retried interrupted runs every 30 minutes (2026-11-13)
+
+Measured with the OpenRouter management key (`/api/v1/activity` per key hash, `/api/v1/credits`). The shared `OPENROUTER_API_KEY` spent $0.92 on 2026-11-11, $6.93 on 2026-11-12 (2,816 `deepseek/deepseek-chat` requests at about 8K input tokens) and about $3 more by 02:33 UTC on 2026-11-13; the account balance reached -$0.23. No Claude or Opus model appears on any key. The Jobs key spent $1.07 on 2026-11-12 (DeepSeek V4.1 Flash and Jev).
+
+Cause, from source and the live report:
+- `auto-refresh` was scheduled every 30 minutes on every node (only the Mac mini runs it in practice).
+- `isDue` returned `resume incomplete generation` before the recent-run check, so an interrupted run was due on every slot. Ten repositories were in that state on 2026-11-13.
+- The runner kills the task at 600 s while the apply loop starts generations eight at a time, each allowed `timeout_ms` (300 s), and starts new ones until the queue is empty. Generations still running at 600 s die, are marked interrupted, and start over 30 minutes later. They never finish, so the spend repeats.
+- A 402 from the provider does not stop the queue; every remaining repository makes its own failing attempt.
+- A killed process never reaches `finishRefresh`, so no attempt time is recorded for a backoff to read.
+
+Reversible stop applied 2026-11-13T22:59Z: the task's placement is `selected-node` with no node selected, so it is idle everywhere (`automations list --local` reports `unplaced`).

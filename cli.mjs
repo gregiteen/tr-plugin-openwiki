@@ -26,12 +26,15 @@ import { refreshDiagnostics } from './src/refresh-diagnostics.mjs';
  * Defaults to a report; --apply performs the refreshes, because regenerating a
  * repository's documentation is a write to that repository.
  */
+// OpenRouter answers 402 when the balance cannot cover a request.
+const CREDIT_REFUSAL = /\b402\b|insufficient credits|requires more credits|credit limit/i;
+
 export async function refreshCommand(args, {
   read = readProjects, dueFor = isDue, refresh = refreshProjectAsync,
-  getKey = resolveKey, configFor = loadOpenWikiConfig,
+  getKey = resolveKey, configFor = loadOpenWikiConfig, clock = Date.now,
 } = {}) {
   if (args.includes('--help') || args.includes('-h')) {
-    console.log('Usage: total-recall openwiki refresh [--repo <name>] [--apply] [--force] [--diagnostics [--slot <local-minute>]] [--json]');
+    console.log('Usage: total-recall openwiki refresh [--repo <name>] [--apply [--budget-ms <n>]] [--force] [--diagnostics [--slot <local-minute>]] [--json]');
     return;
   }
   const json = args.includes('--json');
@@ -80,6 +83,8 @@ export async function refreshCommand(args, {
     if (!state.due) {
       if (state.skipped) {
         reports.push({ ...project, action: 'skipped', reason: state.reason });
+      } else if (state.held) {
+        reports.push({ ...project, action: 'held', uninitialized: Boolean(state.uninitialized), reason: state.reason, generationCommit: state.generationCommit, generationTime: state.generationTime, generatedAt: state.generatedAt, commitsSince: state.commitsSince });
       } else {
         reports.push({ ...project, action: 'current', reason: state.reason, generationCommit: state.generationCommit, generationTime: state.generationTime, generatedAt: state.generatedAt, commitsSince: state.commitsSince });
       }
@@ -118,14 +123,28 @@ export async function refreshCommand(args, {
       10
     ) || 8);
 
+    // A scheduled run passes the time it has left before the task runner kills
+    // it. A generation started without room to finish is killed part-way, marked
+    // interrupted and paid for again on the next attempt, so none is started.
+    const budgetArg = args.find((a) => a.startsWith('--budget-ms='));
+    const budgetIndex = args.indexOf('--budget-ms');
+    const budgetMs = Number(budgetArg ? budgetArg.slice('--budget-ms='.length) : (budgetIndex >= 0 ? args[budgetIndex + 1] : NaN));
+    const generationMs = Number.isInteger(config.timeout_ms) ? config.timeout_ms : 300000;
+    const dispatchStarted = clock();
+    let stopReason = null;
+
     if (!json) {
-      console.log(`OpenWiki refresh (apply): dispatching ${due.length} projects with concurrency ${concurrency}`);
+      console.log(`OpenWiki refresh (apply): dispatching ${due.length} projects with concurrency ${concurrency}${Number.isFinite(budgetMs) ? ` within ${Math.round(budgetMs / 1000)}s` : ''}`);
     }
 
     let queueIndex = 0;
     let completedCount = 0;
     const worker = async () => {
       while (queueIndex < due.length) {
+        if (!stopReason && Number.isFinite(budgetMs) && clock() - dispatchStarted + generationMs > budgetMs) {
+          stopReason = `not started: fewer than ${Math.round(generationMs / 1000)}s left in this run's ${Math.round(budgetMs / 1000)}s budget`;
+        }
+        if (stopReason) break;
         const itemIndex = queueIndex++;
         const entry = due[itemIndex];
         const mode = entry.mode || (entry.uninitialized ? 'init' : 'update');
@@ -142,6 +161,9 @@ export async function refreshCommand(args, {
           result = { action: 'failed', reason: error.message.split(key).join('[REDACTED]') };
         }
         completedCount++;
+        if (!stopReason && CREDIT_REFUSAL.test(String(result.reason || ''))) {
+          stopReason = `not started: the provider refused ${entry.name} for credit; add credit, then refresh again`;
+        }
         const index = reports.findIndex((r) => r.root === entry.root);
         reports[index] = { ...reports[index], ...result, credential: from };
         if (!json) {
@@ -154,6 +176,11 @@ export async function refreshCommand(args, {
 
     const workers = Array.from({ length: Math.min(concurrency, due.length) }, () => worker());
     await Promise.all(workers);
+    for (const entry of due.slice(queueIndex)) {
+      const index = reports.findIndex((r) => r.root === entry.root);
+      reports[index] = { ...reports[index], action: 'deferred', reason: stopReason };
+    }
+    if (stopReason && queueIndex < due.length) payloadBudgetNote = `${due.length - queueIndex} project(s) ${stopReason}.`;
   }
 
   const failed = reports.filter((r) => r.action === 'failed');
@@ -171,6 +198,8 @@ export async function refreshCommand(args, {
       refreshed: reports.filter((r) => r.action === 'refreshed' || r.action === 'initialized').length,
       failed: failed.length,
       partial: partial.length,
+      held: reports.filter((r) => r.action === 'held').length,
+      deferred: reports.filter((r) => r.action === 'deferred').length,
       skipped: reports.filter((r) => r.action === 'skipped').length,
       current: reports.filter((r) => r.action === 'current').length,
     },
@@ -624,9 +653,25 @@ async function configCommand(args) {
   }
 }
 
+/**
+ * The scheduled run. The Automations runner kills it at the task's declared
+ * timeout_ms, so it dispatches only generations that can finish a minute
+ * before that.
+ */
+export function autoRefreshBudgetMs(manifestPath = new URL('./plugin.json', import.meta.url)) {
+  let timeout = null;
+  try {
+    const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+    timeout = manifest.tasks?.find((task) => task.command === 'auto-refresh')?.timeout_ms ?? null;
+  } catch { /* no readable manifest: use the runner's own limit */ }
+  return Math.max(60000, (Number.isInteger(timeout) ? timeout : 600000) - 60000);
+}
+
 async function autoRefreshCommand(args = []) {
-  const hasApply = args.includes('--apply');
-  const forwardArgs = hasApply ? args : ['--apply', ...args];
+  const forwardArgs = args.includes('--apply') ? [...args] : ['--apply', ...args];
+  if (!forwardArgs.some((a) => a === '--budget-ms' || a.startsWith('--budget-ms='))) {
+    forwardArgs.push(`--budget-ms=${autoRefreshBudgetMs()}`);
+  }
   return refreshCommand(forwardArgs);
 }
 

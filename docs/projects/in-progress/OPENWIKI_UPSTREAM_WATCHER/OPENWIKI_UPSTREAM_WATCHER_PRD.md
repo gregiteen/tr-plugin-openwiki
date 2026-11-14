@@ -55,3 +55,7 @@ Auto-refresh succeeds for every registered repository with a wiki, records the g
 ## AUTO-REFRESH-01
 Read local task events and available complete generator output through the owner CLI. Keep failure diagnostics distinct from non-git skips. Retain complete redacted output for future refresh attempts. Return nonzero status for failed or partial generation. One repository failure must not stop other results. Record the source commit and completion time per repository only after successful generation. Preserve that receipt after failed or interrupted attempts. Expose unknown legacy generation commits as unknown. Force must not generate a non-git personal brain. Tests use disposable state and injected boundaries. Run the full package suite before ticking this item.
 Resume an incomplete init with `--init`, even if it has written Markdown pages. Keep `.run.json` when it has not yet written pages. Do not treat planning or provider failures as successful generation.
+
+## REFRESH-COST-01 — Scheduled refresh spends only on runs that can finish
+
+The scheduled refresh runs only on a node an operator selects. An incomplete generation is retried at most once per refresh interval (6 hours), timed from the start of the last attempt. A refresh never starts a generation that cannot finish before the scheduled task's own time limit. A provider credit refusal (402) stops the remaining queue in that run with one explicit error.

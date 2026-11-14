@@ -6,10 +6,11 @@ import path from 'node:path';
 import { EventEmitter } from 'node:events';
 import { generationMode, isDue, refreshProject, refreshProjectAsync, staleness } from '../src/refresh.mjs';
 import { refreshDiagnostics } from '../src/refresh-diagnostics.mjs';
-import { refreshCommand } from '../cli.mjs';
+import { autoRefreshBudgetMs, refreshCommand } from '../cli.mjs';
 
 const commit = 'a'.repeat(40), nextCommit = 'b'.repeat(40);
 const completedAt = '2026-11-09T22:00:00.000Z';
+const SIX_HOURS = 6 * 60 * 60 * 1000;
 let configHome, savedConfig;
 before(() => {
   configHome = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-auto-config-'));
@@ -65,8 +66,12 @@ for (const pages of [true, false]) {
       json(p.root, '.run.json', saved);
       json(p.root, '.last-update.json', { updatedAt: completedAt, status: 'interrupted' });
       assert.equal(generationMode(p.root), 'init');
-      const due = isDue(p, { git: gitStub, now: Date.parse(completedAt) });
-      assert.equal(due.due, true, 'Recent interrupted attempts must not suppress a retry');
+      const held = isDue(p, { git: gitStub, now: Date.parse(completedAt) });
+      assert.equal(held.due, false, 'An interrupted run waits the refresh interval before it is retried');
+      assert.equal(held.held, true);
+      const due = isDue(p, { git: gitStub, now: Date.parse(completedAt) + SIX_HOURS + 1 });
+      assert.equal(due.due, true, 'An interrupted run resumes once the interval has passed');
+      assert.equal(due.reason, pages ? 'resume incomplete generation' : 'uninitialized (missing openwiki/ pages)');
       const check = args => {
         assert.ok(args.includes('--init'));
         assert.ok(!args.includes('--update'));
@@ -275,4 +280,86 @@ test('missing logs and an event owner failure remain explicit', async t => {
   assert.match(result.eventError, /unavailable/);
   assert.match(result.reports[0].logError, /No retained generator output/);
   assert.match(result.note, /cannot be reconstructed/);
+});
+
+// REFRESH-COST-01: a scheduled refresh spends only on runs that can finish.
+
+test('an attempt killed before it ends still holds the next retry for the interval', t => {
+  const p = fixture(t);
+  json(p.root, '.last-update.json', { updatedAt: '2026-11-01T00:00:00.000Z', status: 'interrupted' });
+  json(p.root, '.run.json', { mode: 'update', phase: 'generating' });
+  json(p.root, '.refresh-started.json', { startedAt: completedAt, sourceCommit: commit });
+  const held = isDue(p, { git: gitStub, now: Date.parse(completedAt) + 30 * 60 * 1000 });
+  assert.equal(held.due, false);
+  assert.equal(held.held, true);
+  assert.match(held.reason, /resumes after 2026-11-10T04:00:00.000Z/);
+  assert.equal(isDue(p, { git: gitStub, now: Date.parse(completedAt) + SIX_HOURS + 1 }).due, true);
+});
+
+test('a failed initialization is not retried on every slot', t => {
+  const p = fixture(t, { pages: false });
+  json(p.root, '.refresh-attempt.json', { startedAt: completedAt, action: 'failed' });
+  const held = isDue(p, { git: gitStub, now: Date.parse(completedAt) + 60 * 1000 });
+  assert.equal(held.due, false);
+  assert.equal(held.uninitialized, true);
+  assert.equal(isDue(p, { git: gitStub, now: Date.parse(completedAt) + SIX_HOURS + 1 }).due, true);
+});
+
+for (const asyncRun of [false, true]) {
+  test(`the attempt start is recorded before the generator runs (${asyncRun ? 'async' : 'sync'})`, async t => {
+    const p = fixture(t);
+    const check = () => {
+      const started = read(p.root, '.refresh-started.json');
+      assert.equal(started.startedAt, new Date(Date.parse(completedAt)).toISOString());
+      assert.equal(started.sourceCommit, commit);
+    };
+    const options = { key: 'fixture-secret', binary: 'fixture-generator', git: gitStub, now: Date.parse(completedAt), clock: () => Date.parse(completedAt) };
+    if (asyncRun) await refreshProjectAsync(p, { ...options, spawnProcess: child(proc => { check(); proc.emit('close', null, 'SIGTERM'); }) });
+    else refreshProject(p, { ...options, run: (bin, args) => { if (bin === 'git') return gitStub(bin, args); check(); return { status: null, signal: 'SIGTERM' }; } });
+    assert.equal(isDue(p, { git: gitStub, now: Date.parse(completedAt) + 60 * 1000 }).due, false);
+  });
+}
+
+test('no generation starts without time to finish inside the budget', async t => {
+  const projects = [fixture(t), fixture(t), fixture(t)];
+  let now = 0, started = 0;
+  await capture(async () => {
+    const result = await refreshCommand(['--apply', '--concurrency=1', '--budget-ms=540000', '--json'], {
+      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ timeout_ms: 300000 }), getKey: () => ({ key: 'fixture-key' }),
+      clock: () => now,
+      refresh: async () => { started++; now += 250000; return { action: 'refreshed', generationCommit: commit, generationTime: completedAt }; },
+    });
+    assert.equal(started, 1, 'the second generation would end after the budget');
+    assert.equal(result.counts.deferred, 2);
+    assert.match(result.note, /2 project\(s\) not started: fewer than 300s left/);
+    assert.equal(result.ok, true, 'deferred work is not a failure');
+  });
+});
+
+test('a credit refusal stops the remaining queue', async t => {
+  const projects = [fixture(t), fixture(t), fixture(t), fixture(t)];
+  let started = 0;
+  await capture(async () => {
+    const result = await refreshCommand(['--apply', '--concurrency=1', '--json'], {
+      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({}), getKey: () => ({ key: 'fixture-key' }),
+      refresh: async () => { started++; return { action: 'failed', reason: 'Provider returned error: 402 This request requires more credits' }; },
+    });
+    assert.equal(started, 1);
+    assert.equal(result.counts.failed, 1);
+    assert.equal(result.counts.deferred, 3);
+    assert.match(result.note, /refused .* for credit/);
+    assert.equal(process.exitCode, 1);
+  });
+});
+
+test('auto-refresh budget sits a minute inside its task timeout', async t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-manifest-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const manifest = path.join(dir, 'plugin.json');
+  fs.writeFileSync(manifest, JSON.stringify({ tasks: [{ command: 'auto-refresh', timeout_ms: 600000 }] }));
+  assert.equal(autoRefreshBudgetMs(manifest), 540000);
+  assert.equal(autoRefreshBudgetMs(path.join(dir, 'missing.json')), 540000);
+  const shipped = JSON.parse(fs.readFileSync(new URL('../plugin.json', import.meta.url), 'utf8'));
+  const task = shipped.tasks.find(entry => entry.command === 'auto-refresh');
+  assert.equal(task.placement, 'selected-node', 'the scheduled refresh runs only where an operator selects it');
 });

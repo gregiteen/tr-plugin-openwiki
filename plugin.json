@@ -20,7 +20,8 @@
       "intent": "Auto-refresh OpenWiki documentation for repositories with new commits",
       "schedule": "*/30 * * * *",
       "command": "auto-refresh",
-      "timeout_ms": 600000
+      "timeout_ms": 600000,
+      "placement": "selected-node"
     }
   ],
   "branding": {
@@ -290,6 +291,12 @@
             "flag": "--force",
             "label": "Force regeneration",
             "type": "boolean"
+          },
+          {
+            "name": "budgetMs",
+            "flag": "--budget-ms",
+            "label": "Start no generation that cannot finish within this many milliseconds",
+            "type": "number"
           },
           {
             "name": "json",

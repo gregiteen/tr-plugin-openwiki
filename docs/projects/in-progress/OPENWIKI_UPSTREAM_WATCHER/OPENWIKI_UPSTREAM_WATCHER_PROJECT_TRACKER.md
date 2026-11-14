@@ -80,6 +80,16 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 - [x] Cause found: uncapped changed-path windows in the headless planner prompt (audit, 2026-11-09). total-recall `.openwikiignore` added.
 - [ ] Measure update windows before the generator starts; stop with an explicit error above a budget, naming each window's path count and size.
 
+## REFRESH-COST-01 — Scheduled refresh spends only on runs that can finish
+
+- [x] Spend measured per key and model; cause found (audit, 2026-11-13)
+- [x] Reversible stop: `auto-refresh` placement `selected-node`, idle on every node
+- [x] Attempt start recorded before the generator runs; interrupted runs back off by the refresh interval
+- [x] Dispatch budget below the task timeout; `auto-refresh` passes it
+- [x] Credit refusal (402) stops the remaining queue
+- [x] Full `npm test` (95/95); reinstalled; installed copy carries the fix and `unplaced` task
+- [ ] Greg chooses whether a node runs the scheduled refresh again, and on which key/budget
+
 ## Action Log
 
 ### AUTO-REFRESH-01
@@ -116,3 +126,5 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 | 2026-11-09T20:54Z | Codex AUTO-REFRESH-01 | Record errors outside the repaired driver boundary | Provider context limits and planner `submit_plan` failures need the missing full request/transcript or an authorized live run to establish their cause. The independent targeted `generateWiki` path also omits `--update` and `-p` for existing pages (`src/generate.mjs:102–109`); it was not changed. The generic logs API returned HTTP 403 for scope `health:read`; owner event access succeeded. | Complete retained event above; `src/generate.mjs`; `total-recall api logs list system` |
 | 2026-11-09T20:55:06Z | Codex AUTO-REFRESH-01 | Run final full package suite in this checkout with disposable HOME, config and plugin state; inspect diff | `npm test`: 84 passed, zero failed, exit 0. Includes real fixture child completion and SIGTERM, saved queue resume, forced non-git skip, separate generation receipts and full output over 64 KiB. Fixtures and wrapper HOME removed. `total-recall git diff --check` passed. All owned commands ended. Ticked only the tested AUTO-REFRESH-01 items. No commit, push, install, send or live generation. | `test/auto-refresh.test.mjs`; full suite process exit 0, 2.81 seconds |
 | 2026-11-10T03:55Z | Claude Code (Opus 5.5) | Find the cause of oversized refresh prompts | total-recall refresh: 402 no credits on a 529,108-byte planner request; four uncapped changed-path windows (512 KB). Fixed by total-recall `.openwikiignore`; REFRESH-BUDGET-01 guard opened. OpenRouter credits need Greg. | `total-recall/openwiki/.refresh-attempt.json`; vendor `YCh`, `_ti`, `VNu` |
+| 2026-11-13T22:59Z | Claude Code (Opus 5.5), Mac mini | REFRESH-COST-01: measure OpenRouter spend per key/model; stop the scheduled refresh | Shared key $6.93 on 11-12 (2,816 `deepseek/deepseek-chat` calls) plus $2.97 on 11-13; no Opus anywhere; balance -$0.23. `auto-refresh` placement set to `selected-node`, reinstalled; `automations list --local` reports `unplaced`. | `/api/v1/activity?api_key_hash=…`, `/api/v1/keys`, `/api/v1/credits` with OPENROUTER_MANAGEMENT_KEY; `plugin install --replace` |
+| 2026-11-13T23:05Z | Claude Code (Opus 5.5), Mac mini | REFRESH-COST-01: fix the retry loop at source | `.refresh-started.json` written before each generator run; `isDue` holds every retry (interrupted, failed init, stale) for the 6 h interval from the latest attempt; `refresh --apply --budget-ms` starts no generation that cannot finish; `auto-refresh` passes task timeout minus 60 s; a 402/credit refusal defers the rest of the queue. `npm test` 95/95, exit 0, disposable HOME. Reinstalled (manifest arg renamed `budgetMs` after the loader refused `budget-ms`). The 11 interrupted repositories still report due because the killed retries left no start time; each will be held after its next attempt. | `src/refresh.mjs`, `cli.mjs`, `plugin.json`, `test/auto-refresh.test.mjs` |
