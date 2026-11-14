@@ -22,10 +22,10 @@ function tempConfig(t) {
   return { dir, configPath };
 }
 
-test('default configuration uses cheap OpenRouter model routing', () => {
+test('default configuration names no model: the operator chooses one', () => {
   assert.equal(DEFAULT_OPENWIKI_CONFIG.provider, 'openrouter');
-  assert.equal(DEFAULT_OPENWIKI_CONFIG.model, 'deepseek/deepseek-chat');
-  assert.equal(DEFAULT_OPENWIKI_CONFIG.fallback_model, 'deepseek/deepseek-chat');
+  assert.equal(DEFAULT_OPENWIKI_CONFIG.model, null);
+  assert.equal(DEFAULT_OPENWIKI_CONFIG.fallback_model, null);
   assert.equal(DEFAULT_OPENWIKI_CONFIG.max_tokens, 4096);
   assert.equal(DEFAULT_OPENWIKI_CONFIG.timeout_ms, 300000);
 });

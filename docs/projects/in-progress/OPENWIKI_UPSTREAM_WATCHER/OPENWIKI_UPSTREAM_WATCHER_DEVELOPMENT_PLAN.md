@@ -74,3 +74,12 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 3. Add a dispatch budget to `refresh --apply`; pass it from `auto-refresh`.
 4. Stop dispatching after a credit refusal.
 5. Fixtures for each behavior; full `npm test`; reinstall; confirm `refresh` reports the interrupted repositories as held.
+
+## REFRESH-COST-02
+1. Git plugin: drop the post-commit refresh request; tests.
+2. Default ignores with cited-path protection; staleness pathspecs; managed block writer; tests.
+3. No hardcoded model: config defaults null; explicit error; set the Mac mini's config after checking current OpenRouter prices.
+4. Default repository concurrency 2.
+5. Nightly schedule and `openwiki schedule` placement command; select the Mac mini, where the checkouts live.
+6. portfolio-site session-start hook ingests only.
+7. Full suites; reinstall both plugins; verify placement, report and a commit that starts nothing; push.

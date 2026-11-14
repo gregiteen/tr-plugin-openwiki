@@ -59,3 +59,7 @@ Resume an incomplete init with `--init`, even if it has written Markdown pages. 
 ## REFRESH-COST-01 — Scheduled refresh spends only on runs that can finish
 
 The scheduled refresh runs only on a node an operator selects. An incomplete generation is retried at most once per refresh interval (6 hours), timed from the start of the last attempt. A refresh never starts a generation that cannot finish before the scheduled task's own time limit. A provider credit refusal (402) stops the remaining queue in that run with one explicit error.
+
+## REFRESH-COST-02 — Refresh on a schedule, from real changes, with a chosen model
+
+Documentation refreshes run only from the scheduled task on one operator-selected node, once a night per repository; commits and session starts never start one. Version pins, lockfiles, generated instruction files and copied skill folders are outside the wiki: each refresh keeps a managed default block in the repository's `.openwikiignore` (never ignoring a path an existing Claim cites), and staleness ignores commits that touch only those paths. At most two repositories refresh at once. The model comes only from operator configuration; with none configured, a refresh stops with an explicit error and spends nothing.

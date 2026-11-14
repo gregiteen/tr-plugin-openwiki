@@ -124,3 +124,15 @@ Cause, from source and the live report:
 - A killed process never reaches `finishRefresh`, so no attempt time is recorded for a backoff to read.
 
 Reversible stop applied 2026-11-13T22:59Z: the task's placement is `selected-node` with no node selected, so it is idle everywhere (`automations list --local` reports `unplaced`).
+
+## REFRESH-COST-02 — The fleet setup departs from OpenWiki's documented use (2026-11-14)
+
+Read 2026-11-14: the OpenWiki README (github.com/langchain-ai/openwiki). It recommends a scheduled job that opens a docs PR; `--update` covers repository changes since the last successful run plus stale Claims; clean updates skip model work; `.openwikiignore` is a gitignore-style read boundary; page concurrency is `OPENWIKI_PAGE_CONCURRENCY` (default 1, 1–8; start at 2–4); the model is `OPENWIKI_MODEL_ID` or `--modelId` (the bundled 0.7.3 build accepts both).
+
+Measured locally:
+- Commits: 41 of 61 repositories committed in the week to 2026-11-14, in bursts after Total Recall releases (39 on 11-07, 36 on 11-12). Agent sessions committed version pins, regenerated instruction files (`CLAUDE.md`, `AGENTS.md`, `INSTRUCTIONS.md`, `.cursorrules`, `.cursor/rules/total-recall.mdc`, …), copied skill folders and wiki pages.
+- Trigger: the git plugin's `commit-memory` guard starts `openwiki refresh --repo <cwd> --apply` after every commit on the default branch, in addition to the 30-minute task and portfolio-site's session-start hook.
+- Ignore files: 1 of 61 repositories with `openwiki/` has `.openwikiignore`, so pins and generated instruction files count as repository changes.
+- Claims: evidence versions are whole-file hashes (`repo-file-v1:sha256:…`). portfolio-site has 9 claims citing `package.json`; a pin bump makes them stale and forces their pages to be re-verified. The 2026-11-13 refresh of portfolio-site worked on 6 of 10 pages; three changed only their `verified.at` date.
+- Model: code hardcodes `deepseek/deepseek-chat` ($0.257/M in, $1.029/M out on 2026-11-14), although this project's earlier PRD (OPENWIKI_CONFIG_AND_CHEAP_MODEL_ROUTING) specified `deepseek/deepseek-v4.1-flash` ($0.051/M in, $0.203/M out). No config file exists on the Mac mini.
+- Concurrency: the plugin dispatches 8 repositories at once; it leaves page concurrency at OpenWiki's default of 1.

@@ -1,4 +1,4 @@
-import test from 'node:test';
+import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -6,6 +6,20 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
 import { hasWiki, isDue, readProjects, refreshProject, refreshProjectAsync, resolveGenerator, resolveKey, staleness } from '../src/refresh.mjs';
+
+// The driver has no model default; these fixtures configure one.
+let configDir, savedConfigPath;
+before(() => {
+  configDir = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-refresh-config-'));
+  savedConfigPath = process.env.OPENWIKI_CONFIG_PATH;
+  process.env.OPENWIKI_CONFIG_PATH = path.join(configDir, 'openwiki.json');
+  fs.writeFileSync(process.env.OPENWIKI_CONFIG_PATH, JSON.stringify({ provider: 'openrouter', model: 'fixture/model' }));
+});
+after(() => {
+  if (savedConfigPath === undefined) delete process.env.OPENWIKI_CONFIG_PATH;
+  else process.env.OPENWIKI_CONFIG_PATH = savedConfigPath;
+  fs.rmSync(configDir, { recursive: true, force: true });
+});
 
 // These pin the failure the capability exists to end: pages that rot while every
 // command involved reports success. A refresh is only real if the generated

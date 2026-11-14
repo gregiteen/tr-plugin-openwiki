@@ -88,7 +88,20 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 - [x] Dispatch budget below the task timeout; `auto-refresh` passes it
 - [x] Credit refusal (402) stops the remaining queue
 - [x] Full `npm test` (95/95); reinstalled; installed copy carries the fix and `unplaced` task
-- [ ] Greg chooses whether a node runs the scheduled refresh again, and on which key/budget
+- [x] Greg chose (2026-11-14): one nightly refresh on a selected node, per REFRESH-COST-02
+
+## REFRESH-COST-02 — Refresh on a schedule, from real changes, with a chosen model
+
+- [x] OpenWiki README read; setup measured against it (audit, 2026-11-14)
+- [x] Git plugin no longer requests a refresh after commits (tr-plugin-git-sentinel 2.3.0)
+- [x] Default ignores in a managed `.openwikiignore` block, never hiding a cited path; staleness ignores the same paths
+- [x] Commits that change only package.json version strings are not counted (`versionOnlyCommits`)
+- [x] No hardcoded model; explicit error when none is configured; Mac mini configured with `deepseek/deepseek-v4.1-flash`
+- [x] Default repository concurrency 2
+- [x] Nightly schedule; `openwiki schedule` selects the Mac mini
+- [x] portfolio-site session start ingests only
+- [x] Full suites (111/111, git plugin 142/142); reinstalled (0.3.0, 2.3.0); verified live
+- [ ] Bundled copies in total-recall's scaffold pick these up at its next release (`scripts/sync-scaffold-plugins.mjs`)
 
 ## Action Log
 
@@ -128,3 +141,4 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 | 2026-11-10T03:55Z | Claude Code (Opus 5.5) | Find the cause of oversized refresh prompts | total-recall refresh: 402 no credits on a 529,108-byte planner request; four uncapped changed-path windows (512 KB). Fixed by total-recall `.openwikiignore`; REFRESH-BUDGET-01 guard opened. OpenRouter credits need Greg. | `total-recall/openwiki/.refresh-attempt.json`; vendor `YCh`, `_ti`, `VNu` |
 | 2026-11-13T22:59Z | Claude Code (Opus 5.5), Mac mini | REFRESH-COST-01: measure OpenRouter spend per key/model; stop the scheduled refresh | Shared key $6.93 on 11-12 (2,816 `deepseek/deepseek-chat` calls) plus $2.97 on 11-13; no Opus anywhere; balance -$0.23. `auto-refresh` placement set to `selected-node`, reinstalled; `automations list --local` reports `unplaced`. | `/api/v1/activity?api_key_hash=…`, `/api/v1/keys`, `/api/v1/credits` with OPENROUTER_MANAGEMENT_KEY; `plugin install --replace` |
 | 2026-11-13T23:05Z | Claude Code (Opus 5.5), Mac mini | REFRESH-COST-01: fix the retry loop at source | `.refresh-started.json` written before each generator run; `isDue` holds every retry (interrupted, failed init, stale) for the 6 h interval from the latest attempt; `refresh --apply --budget-ms` starts no generation that cannot finish; `auto-refresh` passes task timeout minus 60 s; a 402/credit refusal defers the rest of the queue. `npm test` 95/95, exit 0, disposable HOME. Reinstalled (manifest arg renamed `budgetMs` after the loader refused `budget-ms`). The 11 interrupted repositories still report due because the killed retries left no start time; each will be held after its next attempt. | `src/refresh.mjs`, `cli.mjs`, `plugin.json`, `test/auto-refresh.test.mjs` |
+| 2026-11-14T10:20Z | Claude Code (Opus 5.5), Mac mini | REFRESH-COST-02 implemented (Greg: "Yes, fix the setup") | OpenWiki README read first. `DEFAULT_IGNORES` + `effectiveIgnores` (cited paths protected) + managed `.openwikiignore` block written before each generation; staleness excludes the same paths and subtracts commits whose only change is package.json version strings (checked against a week of tr-plugin-git-sentinel history: 3 pin commits classified version-only, 34 real changes kept). No model default (`NO_MODEL` before credentials or dispatch); Mac mini config `deepseek/deepseek-v4.1-flash` ($0.051/M in, $0.203/M out vs deepseek-chat $0.257/$1.029 on 2026-11-14). Repository concurrency 2. `auto-refresh` at `20 1-5 * * *`; new `openwiki schedule` placed it on macmini (`automations list --local`: selected). Git plugin 2.3.0 drops the post-commit request. Built on the uncommitted OPENWIKI_RELIABILITY_AND_PARITY work in this checkout. `npm test` 111/111 (disposable HOME); git plugin 142/142. Live: report 48 current, 1 due from real commits, 7 resuming incomplete runs, 1 uninitialized (hermes-agent), 4 held. The daemon caught up the missed 02:20 slot on placement: 2 repositories started, both refused 402, rest deferred. | `src/refresh.mjs`, `src/config.mjs`, `src/generate.mjs`, `cli.mjs`, `plugin.json`, tests; tr-plugin-git-sentinel `src/ops/commit-memory.mjs` |

@@ -4,9 +4,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { EventEmitter } from 'node:events';
-import { generationMode, isDue, refreshProject, refreshProjectAsync, staleness } from '../src/refresh.mjs';
+import { DEFAULT_IGNORES, buildGeneratorInvocation, effectiveIgnores, ensureDefaultIgnores, generationMode, ignoreMatches, ignorePathspecs, isDue, refreshProject, refreshProjectAsync, staleness, versionOnlyCommits } from '../src/refresh.mjs';
 import { refreshDiagnostics } from '../src/refresh-diagnostics.mjs';
-import { autoRefreshBudgetMs, refreshCommand } from '../cli.mjs';
+import { autoRefreshBudgetMs, refreshCommand, scheduleCommand } from '../cli.mjs';
 
 const commit = 'a'.repeat(40), nextCommit = 'b'.repeat(40);
 const completedAt = '2026-11-09T22:00:00.000Z';
@@ -16,6 +16,7 @@ before(() => {
   configHome = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-auto-config-'));
   savedConfig = process.env.OPENWIKI_CONFIG_PATH;
   process.env.OPENWIKI_CONFIG_PATH = path.join(configHome, 'config.json');
+  fs.writeFileSync(process.env.OPENWIKI_CONFIG_PATH, JSON.stringify({ provider: 'openrouter', model: 'fixture/model' }));
 });
 after(() => {
   if (savedConfig === undefined) delete process.env.OPENWIKI_CONFIG_PATH;
@@ -233,7 +234,7 @@ test('CLI continues after a thrown project failure and makes partial results non
   await capture(async () => {
     let index = 0;
     const result = await refreshCommand(['--apply', '--concurrency=1', '--json'], {
-      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({}), getKey: () => ({ key: 'fixture-key' }),
+      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model' }), getKey: () => ({ key: 'fixture-key' }),
       refresh: async () => { index++; if (index === 1) throw new Error('fixture failure'); return { action: index === 2 ? 'partial' : 'refreshed', generationCommit: commit, generationTime: completedAt }; },
     });
     assert.equal(index, 3);
@@ -325,7 +326,7 @@ test('no generation starts without time to finish inside the budget', async t =>
   let now = 0, started = 0;
   await capture(async () => {
     const result = await refreshCommand(['--apply', '--concurrency=1', '--budget-ms=540000', '--json'], {
-      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ timeout_ms: 300000 }), getKey: () => ({ key: 'fixture-key' }),
+      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model', timeout_ms: 300000 }), getKey: () => ({ key: 'fixture-key' }),
       clock: () => now,
       refresh: async () => { started++; now += 250000; return { action: 'refreshed', generationCommit: commit, generationTime: completedAt }; },
     });
@@ -341,7 +342,7 @@ test('a credit refusal stops the remaining queue', async t => {
   let started = 0;
   await capture(async () => {
     const result = await refreshCommand(['--apply', '--concurrency=1', '--json'], {
-      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({}), getKey: () => ({ key: 'fixture-key' }),
+      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model' }), getKey: () => ({ key: 'fixture-key' }),
       refresh: async () => { started++; return { action: 'failed', reason: 'Provider returned error: 402 This request requires more credits' }; },
     });
     assert.equal(started, 1);
@@ -362,4 +363,157 @@ test('auto-refresh budget sits a minute inside its task timeout', async t => {
   const shipped = JSON.parse(fs.readFileSync(new URL('../plugin.json', import.meta.url), 'utf8'));
   const task = shipped.tasks.find(entry => entry.command === 'auto-refresh');
   assert.equal(task.placement, 'selected-node', 'the scheduled refresh runs only where an operator selects it');
+});
+
+// REFRESH-COST-02: refresh from real changes, on a schedule, with a chosen model.
+
+test('default ignores cover lockfiles, root instruction files and copied skills, not real code', () => {
+  for (const file of ['package-lock.json', 'jsn/package-lock.json', 'CLAUDE.md', '.cursorrules', '.cursor/rules/total-recall.mdc', '.agent/skills/total-recall/SKILL.md', '.claude/skills/ssss/SKILL.md']) {
+    assert.ok(DEFAULT_IGNORES.some(pattern => ignoreMatches(pattern, file)), `${file} is ignored`);
+  }
+  for (const file of ['package.json', 'src/CLAUDE.md', 'docs/AGENTS.md', '.agent/skills/jsn/SKILL.md', 'scaffold/.agent/skills/total-recall/SKILL.md', 'scripts/serve.mjs']) {
+    assert.ok(!DEFAULT_IGNORES.some(pattern => ignoreMatches(pattern, file)), `${file} stays in scope`);
+  }
+});
+
+test('a path the wiki cites is never ignored', t => {
+  const p = fixture(t);
+  fs.mkdirSync(path.join(p.root, 'openwiki', '.claims'), { recursive: true });
+  json(p.root, '.claims/architecture.json', { claims: [{ evidence: [{ resource: 'repo://CLAUDE.md#L1-L4' }] }] });
+  fs.writeFileSync(path.join(p.root, 'openwiki', 'index.md'), '---\nsources:\n  - resource: repo://.agent/skills/total-recall/SKILL.md\n---\n# Index\n');
+  const patterns = effectiveIgnores(p.root);
+  assert.ok(!patterns.includes('/CLAUDE.md'));
+  assert.ok(!patterns.includes('/.agent/skills/total-recall/'));
+  assert.ok(patterns.includes('package-lock.json'));
+});
+
+test('the managed ignore block keeps the owner lines and rewrites only when it changes', t => {
+  const p = fixture(t);
+  const file = path.join(p.root, '.openwikiignore');
+  fs.writeFileSync(file, '# mine\n/docs/projects/\n');
+  assert.equal(ensureDefaultIgnores(p.root, ['package-lock.json']).written, true);
+  const first = fs.readFileSync(file, 'utf8');
+  assert.match(first, /^# mine\n\/docs\/projects\/\n\n# >>> total-recall openwiki defaults/);
+  assert.match(first, /\npackage-lock\.json\n# <<< total-recall openwiki defaults\n$/);
+  assert.equal(ensureDefaultIgnores(p.root, ['package-lock.json']).written, false);
+  ensureDefaultIgnores(p.root, ['package-lock.json', '/CLAUDE.md']);
+  const second = fs.readFileSync(file, 'utf8');
+  assert.equal(second.match(/# >>> total-recall/g).length, 1, 'one managed block');
+  assert.match(second, /^# mine\n\/docs\/projects\/\n/);
+  assert.match(second, /\n\/CLAUDE\.md\n# <<< /);
+});
+
+test('staleness leaves ignored paths out of the commit count', t => {
+  const p = fixture(t);
+  json(p.root, '.generation.json', { commit, completedAt });
+  let scope = null;
+  const git = (_command, args) => {
+    if (args.includes('rev-list')) { scope = args.slice(args.indexOf('--')); return { status: 0, stdout: '0' }; }
+    return gitStub(_command, args);
+  };
+  assert.equal(staleness(p.root, { git }).commitsSince, 0);
+  assert.ok(scope.includes(':!openwiki'));
+  assert.ok(scope.includes(':(exclude,glob)**/package-lock.json'));
+  assert.ok(scope.includes(':(exclude)CLAUDE.md'));
+  assert.ok(scope.includes(':(exclude).agent/skills/total-recall'));
+});
+
+test('ignorePathspecs anchors root patterns and globs bare names', () => {
+  assert.deepEqual(ignorePathspecs(['yarn.lock', '/AGENTS.md', '/.claude/skills/ssss/']), [':(exclude,glob)**/yarn.lock', ':(exclude)AGENTS.md', ':(exclude).claude/skills/ssss']);
+});
+
+test('no configured model stops a refresh before credentials or any generator run', async t => {
+  const p = fixture(t);
+  assert.throws(() => buildGeneratorInvocation({ config: {} }), /No OpenWiki model is configured/);
+  await capture(async () => {
+    const result = await refreshCommand(['--apply', '--json'], {
+      read: () => [p], dueFor: () => ({ due: true }), configFor: () => ({ model: null }),
+      getKey: () => assert.fail('must not read a credential'), refresh: () => assert.fail('must not refresh'),
+    });
+    assert.equal(result, undefined);
+    assert.equal(process.exitCode, 1);
+  });
+});
+
+test('the generator receives the configured model and the ignore block is written first', async t => {
+  const p = fixture(t);
+  const options = { key: 'fixture-secret', binary: 'fixture-generator', git: gitStub, clock: () => Date.parse(completedAt) };
+  await refreshProjectAsync(p, { ...options, model: 'fixture/chosen', spawnProcess: child((proc, args) => {
+    assert.deepEqual(args.slice(-2), ['--modelId', 'fixture/chosen']);
+    assert.ok(fs.readFileSync(path.join(p.root, '.openwikiignore'), 'utf8').includes('package-lock.json'));
+    complete(p.root);
+    proc.emit('close', 0, null);
+  }) });
+});
+
+test('repositories refresh two at a time by default', async t => {
+  const projects = [fixture(t), fixture(t), fixture(t), fixture(t)];
+  let running = 0, peak = 0;
+  await capture(async () => {
+    await refreshCommand(['--apply', '--json'], {
+      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model' }), getKey: () => ({ key: 'fixture-key' }),
+      refresh: async () => { running++; peak = Math.max(peak, running); await new Promise(r => setTimeout(r, 5)); running--; return { action: 'refreshed' }; },
+    });
+  });
+  assert.equal(peak, 2);
+});
+
+test('schedule selects, reports and clears the node that runs the nightly refresh', async () => {
+  let record = { task_nodes: { other: 'cloud' } };
+  const core = {
+    getPlugin: () => ({ valid: true, manifest: { tasks: [{ command: 'auto-refresh', schedule: '20 1-5 * * *', placement: 'selected-node' }] } }),
+    readPluginRecord: () => record,
+    patchPluginRecord: async (_plugin, patch) => { record = { ...record, ...patch }; },
+    getMeshSelf: () => ({ hostname: 'macmini.mesh.example' }),
+  };
+  await capture(async (output) => {
+    await scheduleCommand(['--node', 'self', '--json'], { core, config: () => ({ model: 'fixture/model' }) });
+    assert.deepEqual(record.task_nodes, { other: 'cloud', 'auto-refresh': 'macmini.mesh.example' });
+    assert.deepEqual(JSON.parse(output.at(-1)), { ok: true, task: 'auto-refresh', schedule: '20 1-5 * * *', placement: 'selected-node', node: 'macmini.mesh.example', model: 'fixture/model', ready: true });
+    await scheduleCommand(['--off', '--json'], { core, config: () => ({ model: null }) });
+    assert.deepEqual(record.task_nodes, { other: 'cloud' });
+    assert.equal(JSON.parse(output.at(-1)).ready, false);
+    await scheduleCommand(['--node', '--json'], { core, config: () => ({}) });
+    assert.equal(JSON.parse(output.at(-1)).ok, false);
+  });
+});
+
+test('version-pin commits in package.json are not changes to document; other edits are', () => {
+  const pin = [
+    '\x1eCOMMIT aaa', '', 'diff --git a/package.json b/package.json', 'index 1..2 100644', '--- a/package.json', '+++ b/package.json',
+    '@@ -30 +30 @@', '-    "total-recall-brain": "3.45.0"', '+    "total-recall-brain": "3.46.2"',
+    'diff --git a/jsn/package.json b/jsn/package.json', '--- a/jsn/package.json', '+++ b/jsn/package.json',
+    '@@ -3 +3 @@', '-  "version": "1.1.4",', '+  "version": "1.1.5",',
+    '@@ -40 +40 @@', '-    "@ssss/cli": "npm:@gregiteen/ssss-cli@0.14.4"', '+    "@ssss/cli": "npm:@gregiteen/ssss-cli@0.14.5"',
+  ].join('\n');
+  const script = ['\x1eCOMMIT bbb', '', 'diff --git a/package.json b/package.json', '--- a/package.json', '+++ b/package.json',
+    '@@ -5 +5 @@', '-    "test": "node --test"', '+    "test": "node --test test/*.mjs"'].join('\n');
+  const added = ['\x1eCOMMIT ccc', '', 'diff --git a/package.json b/package.json', '--- a/package.json', '+++ b/package.json',
+    '@@ -30,0 +31 @@', '+    "stripe": "^22.3.1",'].join('\n');
+  const code = ['\x1eCOMMIT ddd', '', 'diff --git a/package.json b/package.json', '--- a/package.json', '+++ b/package.json',
+    '@@ -30 +30 @@', '-    "total-recall-brain": "3.45.0"', '+    "total-recall-brain": "3.46.2"',
+    'diff --git a/src/a.mjs b/src/a.mjs', '--- a/src/a.mjs', '+++ b/src/a.mjs', '@@ -1 +1 @@', '-a', '+b'].join('\n');
+  const merge = '\x1eCOMMIT eee\n';
+  assert.equal(versionOnlyCommits(pin), 1);
+  assert.equal(versionOnlyCommits(script), 0);
+  assert.equal(versionOnlyCommits(added), 0);
+  assert.equal(versionOnlyCommits(code), 0);
+  assert.equal(versionOnlyCommits(merge), 0);
+  assert.equal(versionOnlyCommits(pin + '\n' + script + '\n' + pin), 2);
+});
+
+test('staleness subtracts version-only commits from the count', t => {
+  const p = fixture(t);
+  json(p.root, '.generation.json', { commit, completedAt });
+  const pin = ['\x1eCOMMIT aaa', 'diff --git a/package.json b/package.json', '--- a/package.json', '+++ b/package.json', '-    "total-recall-brain": "3.45.0"', '+    "total-recall-brain": "3.46.2"'].join('\n');
+  const git = (_command, args) => {
+    if (args.includes('rev-list')) return { status: 0, stdout: '2' };
+    if (args.includes('-p')) return { status: 0, stdout: `${pin}\n\x1eCOMMIT bbb\ndiff --git a/src/x.mjs b/src/x.mjs\n+x\n` };
+    return gitStub(_command, args);
+  };
+  assert.equal(staleness(p.root, { git }).commitsSince, 1);
+  const onlyPins = (_command, args) => (args.includes('rev-list') ? { status: 0, stdout: '1' } : args.includes('-p') ? { status: 0, stdout: pin } : gitStub(_command, args));
+  const state = staleness(p.root, { git: onlyPins });
+  assert.equal(state.commitsSince, 0);
+  assert.equal(state.stale, false);
 });
