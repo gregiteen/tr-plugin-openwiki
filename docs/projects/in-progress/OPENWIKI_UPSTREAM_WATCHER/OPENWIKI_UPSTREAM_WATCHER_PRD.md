@@ -1,5 +1,9 @@
 # OPENWIKI_UPSTREAM_WATCHER — Product Requirements Document
 
+## Repository planner completion
+
+The planner and page workers have bounded exploration and must complete through the existing validated submission actions. A routine refresh of an existing wiki may schedule affected pages within its current outline. It may not create, move, or delete pages. An unsuccessful attempt must preserve the previous successful generation receipt.
+
 > **Project Prefix**: `OPENWIKI_UPSTREAM_WATCHER`
 > **Kanban State**: In Progress
 > **Author**: Antigravity

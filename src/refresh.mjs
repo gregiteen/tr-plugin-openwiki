@@ -428,7 +428,7 @@ export function buildGeneratorInvocation({ baseArgs = [], mode = 'update', confi
   if (!selectedModel) throw new Error(NO_MODEL);
   const selectedProvider = config.provider || 'openrouter';
   const cmdArgs = [...baseArgs, `--${mode}`, '-p', '--modelId', selectedModel];
-  const childEnv = { ...process.env };
+  const childEnv = { ...process.env, OPENWIKI_PRESERVE_OUTLINE: '1' };
   if (selectedProvider === 'google') {
     childEnv.GOOGLE_API_KEY = key;
     childEnv.GEMINI_API_KEY = key;

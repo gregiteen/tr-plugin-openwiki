@@ -1,5 +1,9 @@
 # OPENWIKI_UPSTREAM_WATCHER — Development Plan
 
+## Repository planner completion
+
+Build the completion middleware from the maintained source with the owner bundler. Run the package gate and verify that the configured model replaces the interrupted overscoped queue, refreshes existing pages, and records success on the selected node.
+
 > **Project Prefix**: `OPENWIKI_UPSTREAM_WATCHER`
 > **Kanban State**: In Progress
 > **Author**: Antigravity

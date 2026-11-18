@@ -1,5 +1,11 @@
 # OPENWIKI_UPSTREAM_WATCHER — Audit
 
+## Repository planner completion
+
+GENERATION-PLAN-01. The scheduled DeepSeek planner repeatedly explored the repository and stopped before recording a plan. A live traced run made 23 model calls and left the run in `planning`. Doubling the output limit produced the same failure. A single direct provider probe successfully called `submit_plan`.
+
+With bounded planning the same model submitted a queue for all four existing pages and 13 proposed additions. The run timed out before any page job completed. The native update prompt permits a structural redesign, which is unnecessary for a routine refresh.
+
 > **Project Prefix**: `OPENWIKI_UPSTREAM_WATCHER`
 > **Kanban State**: In Progress
 > **Author**: Antigravity

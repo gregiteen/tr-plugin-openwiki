@@ -1,5 +1,9 @@
 # OPENWIKI_UPSTREAM_WATCHER — Architecture Specification
 
+## Repository planner completion
+
+The owner bundle applies worker middleware at build time. Discovery keeps the existing filesystem permissions. After exploration, the planner must use `submit_plan`, and page workers can draft and submit through existing tools. Refresh mode validates plans against the initial factual pages and replans any incompatible interrupted queue through the native checkpoint lifecycle.
+
 > **Project Prefix**: `OPENWIKI_UPSTREAM_WATCHER`
 > **Kanban State**: In Progress
 > **Author**: Antigravity
