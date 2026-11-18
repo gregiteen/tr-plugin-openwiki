@@ -151,3 +151,7 @@ The refresh treats every entry in the Total Recall project registry as a reposit
 | tr-plugin-test-scaffold-probe | test scaffold with a placeholder remote | 2 pages |
 
 Registration also wrote `AGENTS.md`, `.gitignore`, `INSTRUCTIONS.md` and `.agent/` into the hermes-agent and pi clones, uncommitted. There were two more ways to get a wiki: the refresh created one for any registered project without pages, and `generate` documented the current folder when given no `--repo`.
+
+### Nov. 17 automation incident
+
+The same upstream release was announced successfully on the Mac mini. On the cloud, a transport failure left the same event pending reconciliation. The watcher is scheduled independently on every node.

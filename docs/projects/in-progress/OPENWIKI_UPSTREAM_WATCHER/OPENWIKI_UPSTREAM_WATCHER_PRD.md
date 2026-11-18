@@ -70,3 +70,7 @@ Documentation refreshes run only from the scheduled task on one operator-selecte
 - The refresh only updates finished wikis. It never creates a wiki or finishes an interrupted creation, even with `--force`. Only an explicit `openwiki generate` creates one.
 - `openwiki exclude [<name|path>...] [--remove] [--json]` lists, adds and removes entries. `config reset` keeps the list.
 - The refresh report shows excluded repositories and repositories without a finished wiki separately from due ones.
+
+### Nov. 17 automation incident
+
+Schedule release announcements on one operator-selected mesh node. Keep refresh placement independently configurable.

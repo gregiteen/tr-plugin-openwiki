@@ -91,3 +91,7 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 4. `openwiki exclude` command and manifest entry; version 0.4.0.
 5. Tests: refresh never creates, excluded never refreshed, registry marking, the command, generate refusal, propagation filter.
 6. On the Mac mini: exclude the upstream clones, forks and the deepseek-harness clone. Unregister the backups, the test probe and the hermes-agent and pi clones from Total Recall. Remove what registration wrote into hermes-agent and pi.
+
+### Nov. 17 automation incident
+
+Add the watch placement flag and manifest contract. Select the Mac mini, exercise the watcher and verify scope on all reachable installs.
