@@ -437,6 +437,43 @@ test('no generation starts without time to finish inside the budget', async t =>
   });
 });
 
+// REFRESH-STALL-01: a per-wiki timeout above the run budget started nothing
+// every night from 2026-11-18 while the run reported success.
+test('a per-wiki timeout longer than the run budget fails the run and names both limits', async t => {
+  const projects = [fixture(t), fixture(t)];
+  let started = 0;
+  await capture(async () => {
+    process.exitCode = 0;
+    const result = await refreshCommand(['--apply', '--budget-ms=540000', '--json'], {
+      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model', timeout_ms: 900000 }), getKey: () => ({ key: 'fixture-key' }),
+      clock: () => 0,
+      refresh: async () => { started++; return { action: 'refreshed' }; },
+    });
+    assert.equal(started, 0);
+    assert.equal(result.ok, false);
+    assert.equal(result.counts.deferred, 2);
+    assert.match(result.error, /one wiki may take 900s .* this run has 540s/);
+    assert.equal(process.exitCode, 1);
+    process.exitCode = 0;
+  });
+});
+
+test('due work that starts nothing is a failed run', async t => {
+  const projects = [fixture(t)];
+  await capture(async () => {
+    process.exitCode = 0;
+    const result = await refreshCommand(['--apply', '--budget-ms=400000', '--json'], {
+      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model', timeout_ms: 300000 }), getKey: () => ({ key: 'fixture-key' }),
+      clock: (() => { let calls = 0; return () => (calls++ === 0 ? 0 : 200000); })(),
+      refresh: async () => assert.fail('must not start'),
+    });
+    assert.equal(result.ok, false);
+    assert.match(result.error, /1 project\(s\) due and none started/);
+    assert.equal(process.exitCode, 1);
+    process.exitCode = 0;
+  });
+});
+
 test('a credit refusal stops the remaining queue', async t => {
   const projects = [fixture(t), fixture(t), fixture(t), fixture(t)];
   let started = 0;

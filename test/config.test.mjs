@@ -87,7 +87,14 @@ test('resetOpenWikiConfig restores original defaults', (t) => {
   assert.deepEqual(loadOpenWikiConfig({ configPath }), DEFAULT_OPENWIKI_CONFIG);
 });
 
-test('CLI config command outputs JSON properly', async () => {
+test('CLI config command outputs JSON properly', async (t) => {
+  const { configPath } = tempConfig(t);
+  const previousConfigPath = process.env.OPENWIKI_CONFIG_PATH;
+  process.env.OPENWIKI_CONFIG_PATH = configPath;
+  t.after(() => {
+    if (previousConfigPath === undefined) delete process.env.OPENWIKI_CONFIG_PATH;
+    else process.env.OPENWIKI_CONFIG_PATH = previousConfigPath;
+  });
   const logs = [];
   const originalLog = console.log;
   console.log = (msg) => logs.push(msg);

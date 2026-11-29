@@ -97,3 +97,7 @@ OpenWiki is the central knowledge graph and documentation wiki engine for Total 
 ## OW-A5 Scheduled failure evidence
 
 Keep the native generator's primary error and real process outcome in the existing refresh result. Bound error text and mask the credential supplied to the child. Place failed rows after routine rows so the scheduler can retain the current set of failures. Verify live wiki freshness only after a completed generation and page readback.
+
+## DOCS-QS-01 — Quick-start acceptance
+
+Link the owner explanation to a repeatable first workflow and a useful next workflow. Describe prerequisites, output, and the boundary between local reads, writes, and provider use. The evidence must say which behavior was actually exercised. See [Quick start and screenshot](../../../QUICKSTART.md#local-verification).

@@ -84,7 +84,18 @@ Kanban state returned to In Progress until these close.
 - [x] Verify the native error and signal readback and keep failures at the end of the fleet report.
 - [ ] Complete the Total Recall repository refresh and verify the generated pages and completion marker.
 
-## 3. Action Log
+## ✅ Phase 2: Quick-start walkthrough
+
+Goal: document the local workflow and capture evidence for the supported path.
+
+- [x] DOCS-QS-01. Add an owner guide with command syntax, safe first run, expected result, and effect boundaries. [Quick start and screenshot](../../../QUICKSTART.md#local-verification).
+- [x] Capture actual CLI or owner-fixture output and link it from the guide. [captured output](../../../evidence/quickstart-cli.png).
+
+### Verification log
+
+- 2026-11-21 — `total-recall openwiki bootstrap --brain "$demo_brain" --dry-run --json`. Six pages planned and zero files created in an empty absolute temporary brain (exit 0). An initial relative path was correctly rejected.
+
+## Action Log
 
 ### FLEET-01 owner execution
 
@@ -129,3 +140,7 @@ Kanban state returned to In Progress until these close.
 
 - `2026-11-09T19:25Z` — Codex, Mac mini. Opened OW-A5 in the five-file plan and saved `facts-2781cbe9`. Baseline passed 64/64. The noon receipt hit its output cap. Auth provider key readback passed. The actual planner exception and a completed refresh remain unverified.
 - `2026-11-09T19:26Z` — Codex, Mac mini. Both child-process regressions failed before the fix. The candidate preserved the primary error, redacted the supplied credential, reported a signaled child as failed and moved failed rows after routine ones. The full owner suite passed 66/66. The read-only candidate confirmed Total Recall still due at 29 commits. A live targeted generation and page verification remain open pending authorization for the configured metered route.
+
+| Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-11-21T07:54:30Z | Codex | DOCS-QS-01 owner README, guide, local command, and linked capture | Six pages planned and zero files created in an empty absolute temporary brain (exit 0). An initial relative path was correctly rejected. | [Quick start and screenshot](../../../QUICKSTART.md#local-verification) · [captured output](../../../evidence/quickstart-cli.png) |

@@ -79,6 +79,17 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 - [ ] Non-git brains handled separately
 - [ ] Refresh proven on each node
 
+## REFRESH-STALL-01 — The nightly refresh does work or fails loudly (A-003, A-004, A-005)
+
+- [x] Cause recorded: the 900 s per-wiki timeout never fits the 540 s run budget, so every repository is deferred and the run exits 0 (2026-11-29)
+- [x] A run with due work that starts nothing exits 1 and names the cause; a per-wiki timeout above the run budget is refused before dispatch (`cli.mjs` refreshCommand; tests fail on the old code, pass on the new; `npm test` 119/119; gate exit 0; 0.4.3)
+- [x] Task `timeout_ms` cannot be raised: the plugin contract caps task and subcommand timeouts at 600000 (`code-quality plugin-check` refused 1860000). A wiki that needs longer must not run inside the task
+- [x] Provider decided by Greg, 2026-11-29: "use ai models plugin and metaharness do not create more debt" (decision `decisions-e85a41e9`)
+- [x] Uncommitted 0.4.2 work finished: the direct `anthropic` API-key provider was removed as the debt Greg ruled out (patch kept outside the repo); the config-test isolation fix, SSSS 0.14.6 and total-recall-brain 3.52.3 kept
+- [ ] Each due wiki runs as a background Metaharness job (`meta-harness dispatch --background`) on the model from an ai-models `openwiki` profile, validated with `ai-models validate`; the nightly task only selects due repositories, dispatches and records job receipts; OpenWiki keeps no provider, key or model code (remove `resolveKey`, `token`, provider config)
+- [ ] Real refresh proven on the Mac mini
+- [ ] Coverage: pages for source areas no page covers; first wiki for the 12 repositories without one
+
 ## REFRESH-BUDGET-01 — A refresh never sends an oversized prompt
 
 - [x] Cause found: uncapped changed-path windows in the headless planner prompt (audit, 2026-11-09). total-recall `.openwikiignore` added.

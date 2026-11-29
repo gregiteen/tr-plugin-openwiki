@@ -140,3 +140,7 @@ Atlas passes the existing `--all-vaults` option only after scope selection. The 
 ## OW-A5 Diagnostic ownership
 
 OpenWiki owns the child exit and per-repository report. Preserve native stderr before diagnostic headings and distinguish a signal from exit 0. Use the existing report and scheduler receipt contract. Retain current generation, checkpoint and credential routing.
+
+## DOCS-QS-01 — Workflow evidence boundary
+
+The owner README links to authored documentation under `docs/`. The quick start describes local execution separately from configured runtime behavior. The bootstrap preview uses an empty disposable brain. No provider, generation or ingestion was exercised. The capture is stored once and linked from the [Quick start and screenshot](../../../QUICKSTART.md#local-verification).

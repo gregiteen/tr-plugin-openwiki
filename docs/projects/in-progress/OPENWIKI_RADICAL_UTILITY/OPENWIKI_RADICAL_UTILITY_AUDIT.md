@@ -145,3 +145,11 @@ The native Atlas always calls workspace search and checks that scope in the resp
 ## OW-A5 Scheduled refresh diagnostics
 
 The Nov 9 noon Mac mini refresh exited 1 after 185.55 seconds without a scheduler timeout. Its 2 KB event tail dropped the Total Recall row. The wiki was still due, with 29 commits since an interrupted marker and no plan in the checkpoint. The configured provider accepted the existing key on its account endpoint. The upstream native runner prints its error before a separate diagnostics heading. The plugin's asynchronous refresh currently prefers that heading and converts a signal-only close into status 0. Its fleet report puts skipped rows after failures. The owner baseline at `9d95c0f` passed 64 tests. [OpenWiki native run and resume](https://github.com/langchain-ai/openwiki) · [Node.js child process events](https://nodejs.org/api/child_process.html) · [OpenRouter key lookup](https://openrouter.ai/docs/api/api-reference/api-keys/get-current-api-key)
+
+## DOCS-QS-01 — Local quick-start evidence (2026-11-21)
+
+The owner README is the explanation entry point. Its generated or previously modified pages are outside this documentation pass. The installed `total-recall openwiki --help` command succeeded. Focused baseline using `total-recall openwiki bootstrap --brain "$demo_brain" --dry-run --json`. Six pages planned and zero files created in an empty absolute temporary brain (exit 0). An initial relative path was correctly rejected.
+
+The bootstrap preview uses an empty disposable brain. No provider, generation or ingestion was exercised.
+
+Disposition: preserve the observed boundary and publish it alongside the runnable quick start. See [Quick start and screenshot](../../../QUICKSTART.md#local-verification) and [captured output](../../../evidence/quickstart-cli.png).

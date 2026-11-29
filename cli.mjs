@@ -111,6 +111,7 @@ export async function refreshCommand(args, {
 
   const due = reports.filter((r) => r.action === 'due');
   let payloadBudgetNote = null;
+  let budgetConfigError = null;
   if (apply && due.length) {
     const config = configFor();
     if (!String(config.model || '').trim()) {
@@ -146,6 +147,12 @@ export async function refreshCommand(args, {
     const generationMs = Number.isInteger(config.timeout_ms) ? config.timeout_ms : 300000;
     const dispatchStarted = clock();
     let stopReason = null;
+    // A per-wiki timeout longer than the whole run budget means no wiki can
+    // ever start. Say so instead of deferring every project in silence.
+    if (due.length && Number.isFinite(budgetMs) && generationMs > budgetMs) {
+      stopReason = `not started: one wiki may take ${Math.round(generationMs / 1000)}s (openwiki config timeout_ms) but this run has ${Math.round(budgetMs / 1000)}s; lower timeout_ms or raise the auto-refresh task's timeout_ms`;
+      budgetConfigError = stopReason;
+    }
 
     if (!json) {
       console.log(`OpenWiki refresh (apply): dispatching ${due.length} projects with concurrency ${concurrency}${Number.isFinite(budgetMs) ? ` within ${Math.round(budgetMs / 1000)}s` : ''}`);
@@ -199,8 +206,12 @@ export async function refreshCommand(args, {
 
   const failed = reports.filter((r) => r.action === 'failed');
   const partial = reports.filter((r) => r.action === 'partial');
+  const started = reports.filter((r) => ['refreshed', 'initialized', 'failed', 'partial'].includes(r.action)).length;
+  // Due work that started nothing is a failed run, not a quiet success.
+  const stalled = apply && due.length > 0 && started === 0;
   const payload = {
-    ok: failed.length === 0 && partial.length === 0,
+    ok: failed.length === 0 && partial.length === 0 && !stalled,
+    error: budgetConfigError || (stalled ? `${due.length} project(s) due and none started${payloadBudgetNote ? `: ${payloadBudgetNote}` : ''}` : undefined),
     applied: apply,
     retention: describeRetention(),
     note: payloadBudgetNote,
@@ -230,6 +241,8 @@ export async function refreshCommand(args, {
       console.log(`  ${r.action.padEnd(9)} ${r.name.padEnd(28)} ${age}${Number.isFinite(r.commitsSince) && r.commitsSince !== Infinity ? `, ${r.commitsSince} commits since` : ''}${r.reason ? ` — ${r.reason}` : ''}`);
     }
     if (payloadBudgetNote) console.log(payloadBudgetNote);
+    // Printed last so the scheduler's bounded output tail keeps the cause.
+    if (payload.error) console.error(`OpenWiki refresh failed: ${payload.error}`);
     if (!apply && due.length) console.log('Re-run with --apply to regenerate. Pages are a projection; vault content is never touched.');
   }
   if (!payload.ok) process.exitCode = 1;

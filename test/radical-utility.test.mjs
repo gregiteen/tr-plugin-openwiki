@@ -175,7 +175,7 @@ test('radical-utility: daemon scheduled auto-refresh task and subcommand are con
   assert.ok(task, 'Manifest declares auto-refresh task');
   assert.equal(task.schedule, '20 1-5 * * *', 'Runs overnight; each repository is attempted at most once a night');
   assert.equal(task.placement, 'selected-node', 'Runs only on the node selected with openwiki schedule');
-  assert.equal(task.timeout_ms, 600000, 'Has 10-minute timeout for fleet operations');
+  assert.equal(task.timeout_ms, 600000, 'The plugin contract caps task timeouts at 10 minutes');
 
   // Verify subcommand declared in manifest
   const sub = manifest.cli?.subcommands?.find((s) => s.name === 'auto-refresh');

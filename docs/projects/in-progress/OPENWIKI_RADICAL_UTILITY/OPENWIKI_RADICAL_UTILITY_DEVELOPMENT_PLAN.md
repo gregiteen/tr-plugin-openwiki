@@ -74,3 +74,9 @@ FLEET-01: replace the ambient discovery assertion with present/absent HOME-and-r
 1. Verify the noon scheduler receipt, the current checkpoint, the official native runner contract and the isolated owner baseline.
 2. Reproduce stderr and signal cases using disposable child processes. Fix the asynchronous report and prioritize failed rows in the human report. Run the owner suite and exercise the candidate's targeted read-only command.
 3. Keep a single-repository generation and final page verification open until a metered run is authorized.
+
+## DOCS-QS-01 — Quick-start verification plan
+
+1. Read the manifest, command help, and owner implementation.
+2. Run the selected local CLI or isolated fixture and record its output and exit status.
+3. Link the quick start and one shared capture, then verify all added relative links and whitespace. The [Quick start and screenshot](../../../QUICKSTART.md#local-verification) carries the outcome.
