@@ -99,3 +99,11 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 ### Nov. 17 automation incident
 
 Add the watch placement flag and manifest contract. Select the Mac mini, exercise the watcher and verify scope on all reachable installs.
+
+## REFRESH-JOBS-01
+1. Metaharness: local background dispatch up to 90 minutes (done, MH-BACKGROUND-LENGTH).
+2. ai-models profile `openwiki/wiki`: openai gpt-6.2-sol (codex) with anthropic claude-sonnet-5-5 (claude) fallback, both verified live (done).
+3. `src/jobs.mjs`: runner resolution, prompt, dispatch, state, collection with validation; tests with injected command runners and a real disposable git repository.
+4. `refreshCommand`, `auto-refresh`, `generate` on jobs; `isDue` running state.
+5. Delete the generator, `token`, provider config, `secrets`, the upstream watcher and its task, UI chunks and their tests; update SKILL.md, the quick start and the panel.
+6. Full `npm test`, `code-quality-check --tier remote`, install, one real refresh of one wiki end to end, then the nightly run; push; propagate to the mesh.

@@ -9,82 +9,55 @@ import {
   saveOpenWikiConfig,
   setOpenWikiConfigValue,
   resetOpenWikiConfig,
-  resolveConfigPath,
+  setExcludedRoots,
   ALLOWED_CONFIG_KEYS,
-  ALLOWED_PROVIDERS
 } from '../src/config.mjs';
 import { run } from '../cli.mjs';
 
 function tempConfig(t) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-config-test-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const configPath = path.join(dir, 'openwiki.json');
-  return { dir, configPath };
+  return { dir, configPath: path.join(dir, 'openwiki.json') };
 }
 
-test('default configuration names no model: the operator chooses one', () => {
-  assert.equal(DEFAULT_OPENWIKI_CONFIG.provider, 'openrouter');
-  assert.equal(DEFAULT_OPENWIKI_CONFIG.model, null);
-  assert.equal(DEFAULT_OPENWIKI_CONFIG.fallback_model, null);
-  assert.equal(DEFAULT_OPENWIKI_CONFIG.max_tokens, 4096);
-  assert.equal(DEFAULT_OPENWIKI_CONFIG.timeout_ms, 300000);
+test('configuration holds no model, provider or token setting', () => {
+  assert.deepEqual(Object.keys(DEFAULT_OPENWIKI_CONFIG).sort(), ['exclude', 'timeout_ms']);
+  assert.equal(DEFAULT_OPENWIKI_CONFIG.timeout_ms, 1800000);
+  assert.deepEqual(ALLOWED_CONFIG_KEYS, ['timeout_ms']);
 });
 
 test('loads default config when file does not exist or is malformed', (t) => {
   const { configPath } = tempConfig(t);
-  const config = loadOpenWikiConfig({ configPath });
-  assert.deepEqual(config, DEFAULT_OPENWIKI_CONFIG);
-
+  assert.deepEqual(loadOpenWikiConfig({ configPath }), DEFAULT_OPENWIKI_CONFIG);
   fs.writeFileSync(configPath, 'NOT_VALID_JSON{', 'utf8');
-  const malformedConfig = loadOpenWikiConfig({ configPath });
-  assert.deepEqual(malformedConfig, DEFAULT_OPENWIKI_CONFIG);
+  assert.deepEqual(loadOpenWikiConfig({ configPath }), DEFAULT_OPENWIKI_CONFIG);
+});
+
+test('an existing config with the old provider keys loads without them', (t) => {
+  const { configPath } = tempConfig(t);
+  fs.writeFileSync(configPath, JSON.stringify({ provider: 'claude-plan', model: 'sonnet', fallback_model: null, max_tokens: 4096, timeout_ms: 900000, exclude: ['/tmp/clone'] }));
+  assert.deepEqual(loadOpenWikiConfig({ configPath }), { timeout_ms: 900000, exclude: ['/tmp/clone'] });
 });
 
 test('saves and loads configuration atomically', (t) => {
   const { configPath } = tempConfig(t);
-  const custom = {
-    provider: 'google',
-    model: 'gemini-2.5-flash-lite',
-    fallback_model: 'gemini-2.5-flash',
-    max_tokens: 8192,
-    timeout_ms: 180000,
-    exclude: ['/tmp/upstream-clone']
-  };
-  saveOpenWikiConfig(custom, { configPath });
-  const loaded = loadOpenWikiConfig({ configPath });
-  assert.deepEqual(loaded, custom);
+  saveOpenWikiConfig({ timeout_ms: 2400000, exclude: ['/tmp/upstream-clone'] }, { configPath });
+  assert.deepEqual(loadOpenWikiConfig({ configPath }), { timeout_ms: 2400000, exclude: ['/tmp/upstream-clone'] });
 });
 
-test('setOpenWikiConfigValue updates individual keys with schema validation', (t) => {
+test('timeout_ms is the only settable key and stays within the Metaharness background limit', (t) => {
   const { configPath } = tempConfig(t);
-  setOpenWikiConfigValue('model', 'deepseek/deepseek-v4.1-flash', { configPath });
-  let loaded = loadOpenWikiConfig({ configPath });
-  assert.equal(loaded.model, 'deepseek/deepseek-v4.1-flash');
-
-  setOpenWikiConfigValue('max_tokens', 2048, { configPath });
-  loaded = loadOpenWikiConfig({ configPath });
-  assert.equal(loaded.max_tokens, 2048);
-
-  assert.throws(() => {
-    setOpenWikiConfigValue('unknown_key', 'val', { configPath });
-  }, /Unknown configuration key/);
-
-  assert.throws(() => {
-    setOpenWikiConfigValue('provider', 'invalid_provider', { configPath });
-  }, /Invalid provider/);
-
-  assert.throws(() => {
-    setOpenWikiConfigValue('max_tokens', 'not_a_number', { configPath });
-  }, /max_tokens must be an integer/);
+  assert.equal(setOpenWikiConfigValue('timeout_ms', 3600000, { configPath }).timeout_ms, 3600000);
+  assert.throws(() => setOpenWikiConfigValue('timeout_ms', 5400001, { configPath }), /timeout_ms must be an integer/);
+  assert.throws(() => setOpenWikiConfigValue('timeout_ms', 'soon', { configPath }), /timeout_ms must be an integer/);
+  assert.throws(() => setOpenWikiConfigValue('model', 'any', { configPath }), /ai-models profile openwiki\/wiki/);
 });
 
-test('resetOpenWikiConfig restores original defaults', (t) => {
+test('reset restores defaults and keeps the exclude list', (t) => {
   const { configPath } = tempConfig(t);
-  setOpenWikiConfigValue('model', 'custom-model', { configPath });
-  assert.equal(loadOpenWikiConfig({ configPath }).model, 'custom-model');
-
-  resetOpenWikiConfig({ configPath });
-  assert.deepEqual(loadOpenWikiConfig({ configPath }), DEFAULT_OPENWIKI_CONFIG);
+  setOpenWikiConfigValue('timeout_ms', 600000, { configPath });
+  setExcludedRoots(['/tmp/fork'], { configPath });
+  assert.deepEqual(resetOpenWikiConfig({ configPath }), { timeout_ms: 1800000, exclude: ['/tmp/fork'] });
 });
 
 test('CLI config command outputs JSON properly', async (t) => {
@@ -102,8 +75,7 @@ test('CLI config command outputs JSON properly', async (t) => {
     await run(['config', 'show', '--json']);
     const output = JSON.parse(logs[logs.length - 1]);
     assert.equal(output.ok, true);
-    assert.ok(output.config);
-    assert.equal(output.config.provider, 'openrouter');
+    assert.deepEqual(output.config, DEFAULT_OPENWIKI_CONFIG);
   } finally {
     console.log = originalLog;
   }

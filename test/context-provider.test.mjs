@@ -99,7 +99,8 @@ test('manifest operations match the executable router and context CLI exposes ow
   assert.deepEqual([...commands.keys()].sort(), ['status', ...status.implemented.filter(name => name !== 'autorefresh')].sort());
   for (const operation of ['context', 'search', 'graph', 'lint']) assert.equal(commands.get(operation).effect, 'read');
   assert.equal(commands.get('generate').effect, 'write');
-  assert.equal(commands.get('token').args.find(arg => arg.name === 'value').secret, true);
+  for (const removed of ['token', 'watch', 'propagate']) assert.equal(commands.has(removed), false, `${removed} was removed with the bundled generator`);
+  assert.equal(manifest.secrets, undefined, 'OpenWiki stores no provider credential');
   assert.equal(manifest.runtime.modules['context-provider'], 'src/context-provider.mjs');
   const evidence = run('context', 'password rotation');
   assert.equal(evidence.ok, true);

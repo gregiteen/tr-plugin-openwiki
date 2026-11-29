@@ -9,7 +9,6 @@ import { fileURLToPath } from 'node:url';
 import { discoverLocalVaults, discoverAllHubs } from '../src/mesh-vaults.mjs';
 import { searchWikiHubs } from '../src/search.mjs';
 import { buildKnowledgeGraph, generateMermaidDiagram } from '../src/graph.mjs';
-import { getTokenStatus, setTokenValue } from '../src/token.mjs';
 import { lintWikiHubs } from '../src/lint.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -130,32 +129,6 @@ else if (args[1] === 'exec') {
   ]);
 });
 
-test('token status uses saved Auth metadata and fails closed when it is unavailable', () => {
-  const result = getTokenStatus({ run(binary, args) {
-    assert.equal(binary, 'total-recall');
-    assert.deepEqual(args, ['auth', 'secret', 'list', '--json']);
-    return { status: 0, stdout: JSON.stringify({ keys: [
-      { key: 'OPENROUTER_API_KEY' }, { key: 'GOOGLE_API_KEY', set: false },
-    ] }) };
-  } });
-  assert.deepEqual(result.tokens.openrouter, { key: 'OPENROUTER_API_KEY', configured: true, status: 'configured' });
-  assert.deepEqual(result.tokens.google, { key: 'GOOGLE_API_KEY', configured: false, status: 'missing' });
-  assert.throws(() => getTokenStatus({ run: () => ({ status: 1 }) }), /metadata is unavailable/);
-  assert.throws(() => getTokenStatus({ run: () => ({ status: 0, stdout: '{}' }) }), /metadata is invalid/);
-});
-
-test('token writes accept only declared providers and pass the value on Auth stdin', () => {
-  const fixture = 'test-only-credential';
-  const result = setTokenValue('openrouter', fixture, { run(binary, args, options) {
-    assert.equal(binary, 'total-recall');
-    assert.deepEqual(args, ['auth', 'secret', 'set', 'OPENROUTER_API_KEY', '--stdin']);
-    assert.equal(options.input, fixture);
-    return { status: 0 };
-  } });
-  assert.equal(result.ok, true);
-  assert.equal(JSON.stringify(result).includes(fixture), false);
-  assert.throws(() => setTokenValue('other-key', fixture, { run() { assert.fail('Auth must not run'); } }), /Supported token providers/);
-});
 
 test('radical-utility: lintWikiHubs validates documentation and computes health score', async () => {
   const res = await lintWikiHubs({ allVaults: false });
@@ -175,7 +148,8 @@ test('radical-utility: daemon scheduled auto-refresh task and subcommand are con
   assert.ok(task, 'Manifest declares auto-refresh task');
   assert.equal(task.schedule, '20 1-5 * * *', 'Runs overnight; each repository is attempted at most once a night');
   assert.equal(task.placement, 'selected-node', 'Runs only on the node selected with openwiki schedule');
-  assert.equal(task.timeout_ms, 600000, 'The plugin contract caps task timeouts at 10 minutes');
+  assert.equal(task.timeout_ms, 300000, 'The run only collects and starts wiki jobs; the jobs themselves run in Metaharness');
+  assert.equal(manifest.tasks.some((t) => t.command === 'watch'), false, 'The release watcher went with the bundled generator');
 
   // Verify subcommand declared in manifest
   const sub = manifest.cli?.subcommands?.find((s) => s.name === 'auto-refresh');

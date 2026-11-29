@@ -164,3 +164,11 @@ Registration also wrote `AGENTS.md`, `.gitignore`, `INSTRUCTIONS.md` and `.agent
 ### Nov. 17 automation incident
 
 The same upstream release was announced successfully on the Mac mini. On the cloud, a transport failure left the same event pending reconciliation. The watcher is scheduled independently on every node.
+
+### A-006 — Generation cannot run inside the scheduler, and the generator carries provider debt (2026-11-29)
+
+- The task host caps `auto-refresh` at 600 s (plugin contract); a wiki update takes longer, so the nightly run either deferred everything (A-003) or would be killed part-way.
+- `vendor/openwiki.mjs` is a 17.6 MB bundle of the upstream generator that calls provider APIs itself, so it needs a stored API key (`resolveKey`, `token`, `secrets`, `provider`/`model`/`max_tokens` config). Greg ruled this out on 2026-11-29: model choice belongs to ai-models, execution to Metaharness on included Claude/Codex usage.
+- `meta-harness dispatch` refused any timeout above 540 s even in the background (fixed in Metaharness MH-BACKGROUND-LENGTH: local background jobs may run 90 minutes).
+- A dispatched write job commits on its own branch `meta-harness/dispatch-<uuid>` from HEAD; nothing reaches the checkout unless OpenWiki brings it back.
+- The upstream release watcher (`watch`, `propagate`, the `0 */4` task) exists only to rebuild the vendored generator; with the generator gone it has no purpose.

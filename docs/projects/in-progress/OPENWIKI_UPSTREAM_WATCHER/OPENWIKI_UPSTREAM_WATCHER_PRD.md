@@ -78,3 +78,12 @@ Documentation refreshes run only from the scheduled task on one operator-selecte
 ### Nov. 17 automation incident
 
 Schedule release announcements on one operator-selected mesh node. Keep refresh placement independently configurable.
+
+## REFRESH-JOBS-01 — Wikis are written by Metaharness jobs (2026-11-29)
+
+- The model comes from the ai-models profile `openwiki/wiki` (primary, then fallbacks), each checked with `ai-models validate` for its harness (openai → codex, anthropic → claude). No model, provider or key lives in OpenWiki.
+- `refresh --apply` / `auto-refresh` collect finished jobs, then start one background `meta-harness dispatch` per due wiki, at most `--concurrency` (default 2) running at once. The run returns in seconds and never needs the scheduler's 10 minutes.
+- A job's result is accepted only if every changed file is under `openwiki/`, every page has front matter with `title` and `description`, and an update deletes no page. Accepted pages are restored into the checkout, the markers `.last-update.json`, `.generation.json`, `.refresh-attempt.json` are written, `.run.json` is cleared, exactly those paths are committed (other uncommitted work stays as it was) and the job branch is deleted. An update job that changes nothing makes the wiki current.
+- A rejected or failed job leaves the checkout untouched, keeps its branch, records the cause and fails the run. A job waiting on quota is cancelled in the Metaharness queue; the next night selects it again.
+- `generate --repo <name>` starts the same job in init mode; the next refresh collects it.
+- Removed: the bundled generator, `token`, provider config keys, `secrets`, the upstream watcher and its task, and their UI chunks and tests.

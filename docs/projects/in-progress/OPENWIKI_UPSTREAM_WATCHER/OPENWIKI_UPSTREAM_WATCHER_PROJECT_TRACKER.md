@@ -86,7 +86,9 @@ Goal: Confirm full test suite execution, validator compliance, and tracker final
 - [x] Task `timeout_ms` cannot be raised: the plugin contract caps task and subcommand timeouts at 600000 (`code-quality plugin-check` refused 1860000). A wiki that needs longer must not run inside the task
 - [x] Provider decided by Greg, 2026-11-29: "use ai models plugin and metaharness do not create more debt" (decision `decisions-e85a41e9`)
 - [x] Uncommitted 0.4.2 work finished: the direct `anthropic` API-key provider was removed as the debt Greg ruled out (patch kept outside the repo); the config-test isolation fix, SSSS 0.14.6 and total-recall-brain 3.52.3 kept
-- [ ] Each due wiki runs as a background Metaharness job (`meta-harness dispatch --background`) on the model from an ai-models `openwiki` profile, validated with `ai-models validate`; the nightly task only selects due repositories, dispatches and records job receipts; OpenWiki keeps no provider, key or model code (remove `resolveKey`, `token`, provider config)
+- [x] Each due wiki runs as a background Metaharness job (REFRESH-JOBS-01) (`meta-harness dispatch --background`) on the model from an ai-models `openwiki` profile, validated with `ai-models validate`; the nightly task only selects due repositories, dispatches and records job receipts; OpenWiki keeps no provider, key or model code (remove `resolveKey`, `token`, provider config)
+- [x] 0.4.3 committed (`2ec9d82`) and installed on the Mac mini (`plugin install --replace`, sha256 eb5dff22…). Live `total-recall openwiki auto-refresh`: exit 1, "43 project(s) not started: one wiki may take 900s … this run has 540s" (2026-11-29). Its advice to raise the task timeout is wrong (capped at 600000); fix with the Metaharness change
+- [ ] Not pushed yet: push with the Metaharness change as one batch
 - [ ] Real refresh proven on the Mac mini
 - [ ] Coverage: pages for source areas no page covers; first wiki for the 12 repositories without one
 
@@ -172,3 +174,18 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 
 | 2026-11-17 | Codex | Planned single-node watcher after checking cloud and Mac mini receipts. | Live watcher and Operator Alerts receipts |
 | 2026-11-17 | Codex | 117 owner tests passed. Configured only the Mac mini to send release announcements across the three reachable node installs. The watcher verified prior delivery. Two bounded generation attempts stopped before a plan was submitted, so generator validation is still open. | Live CLI receipts and owner tests |
+
+## REFRESH-JOBS-01 — Wikis are written by Metaharness jobs (2026-11-29)
+
+- [x] Metaharness local background dispatch up to 90 minutes (tr-plugin-meta-harness, committed locally, installed)
+- [x] ai-models profile `openwiki/wiki`: openai gpt-6.2-sol, fallback anthropic claude-sonnet-5-5, `--verify` live
+- [x] `src/jobs.mjs` (runner from the profile, prompt, background dispatch, job state, collection with checks) and `test/jobs.test.mjs` on real disposable git repositories
+- [x] refresh / auto-refresh / generate on jobs; `isDue` running state; auto-refresh task 300000 ms, `--budget-ms` removed
+- [x] Removed: `vendor/` (17.6 MB generator bundle), `src/token.mjs`, `src/upstream-watcher.mjs`, `token`/`watch`/`propagate` commands and the `watch` task, `secrets`, provider/model/max_tokens config, three UI chunks; five chunks, the panel status, SKILL.md, README and the quick start reworded. The capability brick keeps its pure version helpers (public API)
+- [x] `npm test` 94/94; installed on the Mac mini (sha256 c6ba3adb…); live config rewritten to `{timeout_ms: 1800000, exclude}`
+- [x] `code-quality-check --tier remote` exit 0 for OpenWiki and Metaharness
+- [x] One real wiki refreshed end to end on tr-plugin-domains. First job `mx28pt16-5a2549ca` (453 s, included usage) failed at its goal check: Codex refused a non-strict output schema (fixed in Metaharness 0.5.12, MH-CODEX-STRICT-SCHEMA); collection correctly recorded the failure and left the checkout untouched. Second job `mx2982gk-dde5d91d` (499 s, included usage) was accepted: 20 changed and 12 new pages, concrete and cited to source, committed on their own in tr-plugin-domains
+- [x] Found by the proof: an update job that finds nothing to change counted as a failure (it would be redispatched nightly); it now makes the wiki current. Accepted pages are now committed (`commitWiki`, pathspec-only) instead of left dirty in 44 checkouts. A failed job's empty branch is deleted
+- [ ] Push both plugins; propagate to the mesh
+
+- `2026-11-29T20:15Z` | Claude Opus 5.5 (Claude Desktop, Mac mini) | REFRESH-JOBS-01: `src/jobs.mjs`, refresh/auto-refresh/generate on Metaharness jobs, provider/key/model code, bundled generator and upstream watcher removed (0.5.0). `npm test` 95/95, gate exit 0, installed. Live: profile `openwiki/wiki` (openai gpt-6.2-sol, fallback anthropic claude-sonnet-5-5); tr-plugin-domains refreshed end to end by job `mx2982gk-dde5d91d`. Metaharness 0.5.11 (background dispatch up to 90 min) and 0.5.12 (strict Codex output schema), 515/515, gate exit 0. |

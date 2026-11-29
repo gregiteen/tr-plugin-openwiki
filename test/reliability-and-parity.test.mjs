@@ -10,8 +10,6 @@ import { extractMarkdownLinks, stripMarkdownCode } from '../src/markdown-links.m
 import { lintWikiHubs } from '../src/lint.mjs';
 import { buildKnowledgeGraph } from '../src/graph.mjs';
 import { searchWikiHubs } from '../src/search.mjs';
-import { propagateUpdates } from '../src/upstream-watcher.mjs';
-import { buildGeneratorInvocation, redact } from '../src/refresh.mjs';
 
 const PLUGIN_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -85,60 +83,6 @@ test('lintWikiHubs, buildKnowledgeGraph, and searchWikiHubs handle nested hubs w
   } finally {
     fs.rmSync(ws, { recursive: true, force: true });
   }
-});
-
-test('propagateUpdates halts and defers remaining repositories after a 402 credit refusal', async () => {
-  const ws = makeTempWorkspace();
-  try {
-    const repoA = path.join(ws, 'repo-a');
-    const repoB = path.join(ws, 'repo-b');
-    for (const r of [repoA, repoB]) {
-      fs.mkdirSync(path.join(r, 'openwiki'), { recursive: true });
-      fs.writeFileSync(path.join(r, 'openwiki', 'README.md'), '# Repo\n', 'utf8');
-    }
-    const statePath = path.join(ws, 'upstream.json');
-    let calls = 0;
-
-    const result = await propagateUpdates({
-      statePath,
-      projectsReader: () => [
-        { name: 'repo-a', root: repoA },
-        { name: 'repo-b', root: repoB },
-      ],
-      keyResolver: () => ({ key: 'sk-or-test-key', from: 'auth secret get OPENROUTER_API_KEY' }),
-      refresher: async () => {
-        calls++;
-        return { action: 'failed', reason: 'Provider returned error: 402 Insufficient credits' };
-      },
-    });
-
-    assert.equal(calls, 1, 'Should not invoke refresher for repo-b after 402 credit refusal');
-    assert.equal(result.ok, false);
-    assert.equal(result.reports[0].action, 'failed');
-    assert.equal(result.reports[1].action, 'deferred');
-    assert.match(result.reports[1].reason, /credit/i);
-  } finally {
-    fs.rmSync(ws, { recursive: true, force: true });
-  }
-});
-
-test('buildGeneratorInvocation and redact enforce headless flags, routing, and key redaction', () => {
-  const { cmdArgs, childEnv } = buildGeneratorInvocation({
-    baseArgs: ['vendor/openwiki.mjs'],
-    mode: 'init',
-    config: { provider: 'openrouter', model: 'deepseek/deepseek-chat', max_tokens: 4096, timeout_ms: 120000 },
-    key: 'sk-or-secret-12345',
-  });
-
-  assert.deepEqual(cmdArgs, ['vendor/openwiki.mjs', '--init', '-p', '--modelId', 'deepseek/deepseek-chat']);
-  assert.equal(childEnv.OPENROUTER_API_KEY, 'sk-or-secret-12345');
-  assert.equal(childEnv.OPENWIKI_PROVIDER, 'openrouter');
-  assert.equal(childEnv.OPENWIKI_OPENROUTER_MAX_TOKENS, '4096');
-  assert.equal(childEnv.OPENWIKI_TIMEOUT, '120000');
-
-  const redacted = redact('Failed with key sk-or-secret-12345 and Bearer abc.def', 'sk-or-secret-12345');
-  assert.ok(!redacted.includes('sk-or-secret-12345'));
-  assert.ok(!redacted.includes('abc.def'));
 });
 
 test('ui/panel.js has valid syntax and exposes link health (lint) operation', () => {

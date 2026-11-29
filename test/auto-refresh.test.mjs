@@ -3,23 +3,22 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { EventEmitter } from 'node:events';
-import { DEFAULT_IGNORES, EXCLUDED, NO_WIKI, buildGeneratorInvocation, effectiveIgnores, ensureDefaultIgnores, generationMode, ignoreMatches, ignorePathspecs, isDue, readProjects, refreshProject, refreshProjectAsync, staleness, versionOnlyCommits } from '../src/refresh.mjs';
+import { DEFAULT_IGNORES, EXCLUDED, NO_WIKI, effectiveIgnores, ensureDefaultIgnores, generationMode, ignoreMatches, ignorePathspecs, isDue, readProjects, staleness, versionOnlyCommits } from '../src/refresh.mjs';
 import { refreshDiagnostics } from '../src/refresh-diagnostics.mjs';
 import { loadOpenWikiConfig, resetOpenWikiConfig, setExcludedRoots } from '../src/config.mjs';
 import { generateWiki } from '../src/generate.mjs';
-import { propagateUpdates } from '../src/upstream-watcher.mjs';
-import { autoRefreshBudgetMs, excludeCommand, refreshCommand, scheduleCommand } from '../cli.mjs';
+import { excludeCommand, refreshCommand, scheduleCommand } from '../cli.mjs';
 
-const commit = 'a'.repeat(40), nextCommit = 'b'.repeat(40);
+const commit = 'a'.repeat(40);
 const completedAt = '2026-11-09T22:00:00.000Z';
 const SIX_HOURS = 6 * 60 * 60 * 1000;
+const runner = { agent: 'codex', model: 'fixture-model', provider: 'openai' };
 let configHome, savedConfig;
 before(() => {
   configHome = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-auto-config-'));
   savedConfig = process.env.OPENWIKI_CONFIG_PATH;
   process.env.OPENWIKI_CONFIG_PATH = path.join(configHome, 'config.json');
-  fs.writeFileSync(process.env.OPENWIKI_CONFIG_PATH, JSON.stringify({ provider: 'openrouter', model: 'fixture/model' }));
+  fs.writeFileSync(process.env.OPENWIKI_CONFIG_PATH, JSON.stringify({ timeout_ms: 1800000 }));
 });
 after(() => {
   if (savedConfig === undefined) delete process.env.OPENWIKI_CONFIG_PATH;
@@ -49,56 +48,21 @@ function gitStub(_command, args) {
   if (args.includes('rev-list')) return { status: 0, stdout: '1' };
   return { status: 1, stdout: '' };
 }
-function complete(root) {
-  json(root, '.last-update.json', { updatedAt: completedAt, status: 'complete' });
-  json(root, '.run.json', { mode: 'init', phase: 'complete' });
-}
-function child(run) {
-  return (_command, args, options) => {
-    const proc = new EventEmitter();
-    proc.stdout = new EventEmitter(); proc.stderr = new EventEmitter();
-    queueMicrotask(() => run(proc, args, options));
-    return proc;
-  };
-}
 
-for (const pages of [true, false]) {
-  for (const asyncRun of [false, true]) {
-    test(`interrupted init resumes with saved state (${pages ? 'pages' : 'no pages'}, ${asyncRun ? 'async' : 'sync'})`, async t => {
-      const p = fixture(t, { pages });
-      const saved = { mode: 'init', phase: 'generating', runId: 'keep-this-run', plan: { pages: ['pending'] } };
-      json(p.root, '.run.json', saved);
-      json(p.root, '.last-update.json', { updatedAt: completedAt, status: 'interrupted' });
-      assert.equal(generationMode(p.root), 'init');
-      // The refresh never resumes a creation: only `openwiki generate` does.
-      for (const now of [Date.parse(completedAt), Date.parse(completedAt) + SIX_HOURS + 1]) {
-        const state = isDue(p, { git: gitStub, now });
-        assert.equal(state.due, false, 'An interrupted creation is never resumed by the refresh');
-        assert.equal(state.uninitialized, true);
-        assert.equal(state.reason, NO_WIKI);
-      }
-      assert.equal(isDue(p, { git: gitStub, force: true }).due, false, '--force does not create a wiki either');
-      const check = args => {
-        assert.ok(args.includes('--init'));
-        assert.ok(!args.includes('--update'));
-        assert.deepEqual(read(p.root, '.run.json'), saved, 'The driver must preserve progress');
-        complete(p.root);
-      };
-      // Advance the marker from the interrupted attempt.
-      json(p.root, '.last-update.json', { updatedAt: '2026-11-09T21:59:59Z', status: 'interrupted' });
-      const options = { key: 'fixture-secret', binary: 'fixture-generator', git: gitStub, clock: () => Date.parse(completedAt) };
-      const result = asyncRun
-        ? await refreshProjectAsync(p, { ...options, spawnProcess: child((proc, args) => { check(args); proc.emit('close', 0, null); }) })
-        : refreshProject(p, { ...options, run: (bin, args) => { if (bin === 'git') return gitStub(bin, args); check(args); return { status: 0 }; } });
-      assert.equal(result.action, 'initialized');
-      assert.deepEqual(read(p.root, '.generation.json'), { commit, completedAt });
-      assert.equal(result.generationCommit, commit);
-      assert.equal(result.generationTime, completedAt);
-      assert.equal(result.commitsSince, 0);
-      assert.equal(result.stale, false);
-    });
+
+test('an interrupted creation is never resumed by the refresh, --force included', t => {
+  const p = fixture(t, { pages: false });
+  json(p.root, '.run.json', { mode: 'init', phase: 'generating', runId: 'keep-this-run' });
+  json(p.root, '.last-update.json', { updatedAt: completedAt, status: 'interrupted' });
+  assert.equal(generationMode(p.root), 'init');
+  for (const now of [Date.parse(completedAt), Date.parse(completedAt) + SIX_HOURS + 1]) {
+    const state = isDue(p, { git: gitStub, now });
+    assert.equal(state.due, false);
+    assert.equal(state.uninitialized, true);
+    assert.equal(state.reason, NO_WIKI);
   }
-}
+  assert.equal(isDue(p, { git: gitStub, force: true }).due, false);
+});
 
 test('a completed init uses update and an interrupted update stays update', t => {
   const p = fixture(t);
@@ -108,22 +72,20 @@ test('a completed init uses update and an interrupted update stays update', t =>
   }
 });
 
-test('non-git brains are skipped even with force, without resolving a key or running a generator', async t => {
+
+test('non-git brains are skipped even with force, without resolving a model or starting a job', async t => {
   const p = fixture(t, { git: false });
   const git = () => ({ status: 128, stdout: '' });
   assert.deepEqual(isDue(p, { force: true, git }), { due: false, skipped: true, reason: 'not a git repository' });
-  assert.equal(refreshProject(p, { run: git }).action, 'skipped');
-  assert.equal((await refreshProjectAsync(p, { git, spawnProcess: () => assert.fail('must not spawn') })).action, 'skipped');
   await capture(async () => {
     const result = await refreshCommand(['--apply', '--force', '--json'], {
-      read: () => [p], dueFor: (project, options) => isDue(project, { ...options, git }),
-      getKey: () => assert.fail('must not request credentials'),
+      read: () => [p], dueFor: (project, options) => isDue(project, { ...options, git }), collect: () => null,
+      resolve: () => assert.fail('must not resolve a model'), start: () => assert.fail('must not start a job'),
     });
     assert.equal(result.ok, true);
     assert.equal(result.counts.skipped, 1);
     assert.equal(result.counts.due, 0);
   });
-  assert.ok(!fs.existsSync(path.join(p.root, 'openwiki', '.generation.json')));
 });
 
 test('a non-git brain nested under a repository is not treated as that repository', t => {
@@ -131,39 +93,6 @@ test('a non-git brain nested under a repository is not treated as that repositor
   const git = (_bin, args) => ({ status: 0, stdout: args.includes('--show-toplevel') ? path.dirname(p.root) : 'true' });
   assert.equal(isDue(p, { force: true, git }).skipped, true);
 });
-
-for (const outcome of ['failure', 'signal', 'timeout', 'partial', 'noop']) {
-  test(`${outcome} retains the successful commit and full redacted attempt output`, async t => {
-    const p = fixture(t);
-    const prior = { commit: nextCommit, completedAt: '2026-11-08T00:00:00.000Z' };
-    json(p.root, '.generation.json', prior);
-    const key = 'fixture-secret';
-    const stdout = `first line ${key}\n${'x'.repeat(70000)}\nlast line`;
-    const result = await refreshProjectAsync(p, {
-      key, binary: 'fixture-generator', git: gitStub,
-      spawnProcess: child(proc => {
-        if (outcome !== 'noop') complete(p.root);
-        if (outcome !== 'noop') fs.unlinkSync(path.join(p.root, 'openwiki', '.generation.json'));
-        if (outcome === 'partial') json(p.root, '.run.json', { mode: 'update', phase: 'generating' });
-        proc.stdout.emit('data', stdout);
-        proc.stderr.emit('data', `Error Diagnostics\nProvider returned error: context_length_exceeded ${key}`);
-        if (outcome === 'timeout') proc.emit('error', Object.assign(new Error('fixture timeout'), { code: 'ETIMEDOUT' }));
-        proc.emit('close', outcome === 'signal' ? null : outcome === 'failure' ? 1 : 0, outcome === 'signal' ? 'SIGTERM' : null);
-      }),
-    });
-    assert.equal(result.action, outcome === 'partial' ? 'partial' : 'failed');
-    if (outcome === 'signal') { assert.equal(result.exitCode, 1); assert.match(result.reason, /SIGTERM/); }
-    if (outcome === 'failure') assert.match(result.reason, /context_length_exceeded/);
-    assert.deepEqual(read(p.root, '.generation.json'), prior);
-    assert.equal(result.generationCommit, prior.commit);
-    assert.equal(result.generationTime, prior.completedAt);
-    const attempt = read(p.root, '.refresh-attempt.json');
-    assert.equal(attempt.stdout, stdout.replace(key, '[REDACTED]'));
-    assert.ok(!JSON.stringify(attempt).includes(key));
-    assert.ok(!result.reason.includes(key));
-    assert.equal(fs.statSync(result.logPath).mode & 0o777, 0o600);
-  });
-}
 
 test('commit range detects old-dated commits and unknown history remains stale', t => {
   const p = fixture(t);
@@ -190,43 +119,6 @@ test('legacy and malformed generation receipts do not invent a generation commit
   }
 });
 
-test('successful repositories keep separate commit receipts when HEAD moves during generation', async t => {
-  const first = fixture(t), second = fixture(t);
-  let head = commit;
-  for (const p of [first, second]) {
-    const source = head;
-    const result = await refreshProjectAsync(p, {
-      key: 'fixture-secret', binary: 'fixture-generator',
-      git: (bin, args) => args.includes('rev-parse') ? { status: 0, stdout: head } : gitStub(bin, args),
-      clock: () => Date.parse(completedAt),
-      spawnProcess: child(proc => { complete(p.root); head = nextCommit; proc.emit('close', 0, null); }),
-    });
-    assert.equal(result.generationCommit, source);
-    assert.equal(result.stale, source !== head);
-  }
-  assert.deepEqual(read(first.root, '.generation.json'), { commit, completedAt });
-  assert.deepEqual(read(second.root, '.generation.json'), { commit: nextCommit, completedAt });
-});
-
-test('real asynchronous child completion and signal failure use the same receipt contract', async t => {
-  const p = fixture(t);
-  const script = path.join(p.root, 'fixture-generator.mjs');
-  fs.writeFileSync(script, `import fs from 'node:fs';
-    fs.writeFileSync('openwiki/.last-update.json', JSON.stringify({updatedAt: ${JSON.stringify(completedAt)}, status: 'complete'}));
-    process.stdout.write('fixture generator output');
-    if (process.argv.includes('--signal')) process.kill(process.pid, 'SIGTERM');
-  `);
-  const options = { key: 'fixture-secret', binary: process.execPath, binaryArgs: [script], git: gitStub };
-  const success = await refreshProjectAsync(p, options);
-  assert.equal(success.action, 'refreshed');
-  const receipt = read(p.root, '.generation.json');
-  const failed = await refreshProjectAsync(p, { ...options, binaryArgs: [script, '--signal'] });
-  assert.equal(failed.action, 'failed');
-  assert.equal(failed.signal, 'SIGTERM');
-  assert.deepEqual(read(p.root, '.generation.json'), receipt);
-  assert.equal(read(p.root, '.refresh-attempt.json').stdout, 'fixture generator output');
-});
-
 async function capture(work) {
   const output = [], log = console.log, exitCode = process.exitCode;
   console.log = (...args) => output.push(args.join(' '));
@@ -240,21 +132,109 @@ async function quiet(work) {
   try { return await work(); } finally { console.log = log; console.error = error; }
 }
 
-test('CLI continues after a thrown project failure and makes partial results nonzero', async t => {
+
+// REFRESH-JOBS-01: the run collects, then starts background jobs; it never generates in-process.
+
+test('apply collects finished jobs before selecting due work, and a collected project is not started again', async t => {
   const projects = [fixture(t), fixture(t), fixture(t)];
+  const started = [];
   await capture(async () => {
-    let index = 0;
-    const result = await refreshCommand(['--apply', '--concurrency=1', '--json'], {
-      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model' }), getKey: () => ({ key: 'fixture-key' }),
-      refresh: async () => { index++; if (index === 1) throw new Error('fixture failure'); return { action: index === 2 ? 'partial' : 'refreshed', generationCommit: commit, generationTime: completedAt }; },
+    const result = await refreshCommand(['--apply', '--json'], {
+      read: () => projects,
+      collect: p => (p === projects[0] ? { ...p, action: 'refreshed', job: 'done-1' } : p === projects[1] ? { ...p, action: 'running', job: 'run-1' } : null),
+      dueFor: () => ({ due: true, mode: 'update' }), resolve: () => runner,
+      start: (p, options) => { started.push([p.name, options.mode, options.runner, options.timeoutMs]); return { ...p, action: 'dispatched', job: 'new-1', agent: runner.agent, model: runner.model }; },
     });
-    assert.equal(index, 3);
+    assert.deepEqual(started, [[projects[2].name, 'update', runner, 1800000]]);
+    assert.equal(result.ok, true);
+    assert.deepEqual([result.counts.refreshed, result.counts.running, result.counts.dispatched], [1, 1, 1]);
+  });
+});
+
+test('jobs start two at a time by default, counting jobs already running', async t => {
+  const projects = [fixture(t), fixture(t), fixture(t), fixture(t)];
+  let started = 0;
+  await capture(async () => {
+    const result = await refreshCommand(['--apply', '--json'], {
+      read: () => projects, collect: p => (p === projects[0] ? { ...p, action: 'running' } : null),
+      dueFor: () => ({ due: true }), resolve: () => runner,
+      start: p => { started++; return { ...p, action: 'dispatched', job: `job-${started}` }; },
+    });
+    assert.equal(started, 1, 'one slot is free while one job runs');
+    assert.equal(result.counts.deferred, 2);
+    assert.match(result.reports[3].reason, /free job slot/);
+    assert.equal(result.ok, true, 'waiting for a slot is not a failure');
+  });
+  started = 0;
+  await capture(async () => {
+    const result = await refreshCommand(['--apply', '--concurrency=3', '--json'], {
+      read: () => projects, collect: () => null, dueFor: () => ({ due: true }), resolve: () => runner,
+      start: p => { started++; return { ...p, action: 'dispatched' }; },
+    });
+    assert.equal(started, 3);
+    assert.equal(result.counts.deferred, 1);
+  });
+});
+
+test('a failed start and a failed collection fail the run, and the rest still proceed', async t => {
+  const projects = [fixture(t), fixture(t), fixture(t)];
+  let calls = 0;
+  await capture(async () => {
+    const result = await refreshCommand(['--apply', '--concurrency=5', '--json'], {
+      read: () => projects,
+      collect: p => { if (p === projects[0]) throw new Error('fixture collection error'); return null; },
+      dueFor: () => ({ due: true }), resolve: () => runner,
+      start: p => { calls++; if (calls === 1) throw new Error('fixture dispatch error'); return { ...p, action: 'dispatched' }; },
+    });
+    assert.equal(calls, 2);
     assert.equal(result.ok, false);
+    assert.equal(result.counts.failed, 2);
+    assert.match(result.reports[0].reason, /could not collect the wiki job: fixture collection error/);
+    assert.match(result.reports[1].reason, /fixture dispatch error/);
     assert.equal(process.exitCode, 1);
-    assert.equal(result.counts.partial, 1);
-    assert.equal(result.counts.failed, 1);
-    assert.equal(result.counts.refreshed, 1);
-    assert.equal(result.reports[2].generationCommit, commit);
+  });
+});
+
+test('no usable model fails the run, names the cause last, and starts nothing', async t => {
+  const projects = [fixture(t)];
+  const errors = [];
+  const error = console.error;
+  console.error = (...args) => errors.push(args.join(' '));
+  t.after(() => { console.error = error; });
+  await capture(async () => {
+    const result = await refreshCommand(['--apply'], {
+      read: () => projects, collect: () => null, dueFor: () => ({ due: true }),
+      resolve: () => { throw new Error('No ai-models profile openwiki/wiki. Set one: fixture'); }, start: () => assert.fail('must not start'),
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.counts.deferred, 1);
+    assert.match(errors.at(-1), /OpenWiki refresh failed: No ai-models profile openwiki\/wiki/);
+    assert.equal(process.exitCode, 1);
+  });
+});
+
+test('due work that starts nothing while no job runs is a failed run', async t => {
+  const projects = [fixture(t)];
+  await capture(async () => {
+    const result = await refreshCommand(['--apply', '--json'], {
+      read: () => projects, collect: () => null, dueFor: () => ({ due: true }), resolve: () => runner,
+      start: p => ({ ...p, action: 'skipped', reason: 'not a git repository' }),
+    });
+    assert.equal(result.ok, false);
+    assert.match(result.error, /1 project\(s\) due and no job started/);
+  });
+});
+
+test('a report run neither collects nor starts, and shows a running job', async t => {
+  const p = fixture(t);
+  json(p.root, '.refresh-started.json', { startedAt: completedAt, sourceCommit: commit, job: 'job-1', log: '/tmp/job-1.log' });
+  await capture(async () => {
+    const result = await refreshCommand(['--json'], {
+      read: () => [p], dueFor: (project, options) => isDue(project, { ...options, git: gitStub }),
+      collect: () => assert.fail('a report must not collect'), start: () => assert.fail('a report must not start'),
+    });
+    assert.equal(result.reports[0].action, 'running');
+    assert.equal(result.counts.running, 1);
   });
 });
 
@@ -290,7 +270,7 @@ test('missing logs and an event owner failure remain explicit', async t => {
   const result = await refreshDiagnostics({ projects: [p], listEvents: async () => { throw new Error('fixture event owner unavailable'); } });
   assert.equal(result.ok, false);
   assert.match(result.eventError, /unavailable/);
-  assert.match(result.reports[0].logError, /No retained generator output/);
+  assert.match(result.reports[0].logError, /No retained job attempt/);
   assert.match(result.note, /cannot be reconstructed/);
 });
 
@@ -319,15 +299,13 @@ test('a failed initialization is never retried by the refresh', t => {
 
 // REFRESH-COST-03: wikis only for the operator's own repositories.
 
+
 test('a registered repository with no wiki is reported, never created', async t => {
   const p = fixture(t, { pages: false });
-  let refreshed = 0;
   const payload = await quiet(() => refreshCommand(['--apply', '--json'], {
-    read: () => [p], dueFor: (project, options) => isDue(project, { ...options, git: gitStub }),
-    refresh: async () => { refreshed++; return { action: 'initialized' }; },
-    getKey: () => ({ key: 'fixture-secret', from: 'fixture' }),
+    read: () => [p], collect: () => null, dueFor: (project, options) => isDue(project, { ...options, git: gitStub }),
+    resolve: () => runner, start: () => assert.fail('no job for a repository without a wiki'),
   }));
-  assert.equal(refreshed, 0, 'No generator runs for a repository without a wiki');
   assert.equal(payload.reports[0].action, 'no-wiki');
   assert.equal(payload.counts.due, 0);
   assert.equal(payload.counts.uninitialized, 1);
@@ -336,13 +314,10 @@ test('a registered repository with no wiki is reported, never created', async t 
 test('an excluded repository is never refreshed, even when stale or forced', async t => {
   const p = { ...fixture(t), excluded: true };
   assert.deepEqual(isDue(p, { git: gitStub, force: true }), { due: false, excluded: true, reason: EXCLUDED });
-  let refreshed = 0;
   const payload = await quiet(() => refreshCommand(['--apply', '--force', '--json'], {
-    read: () => [p], dueFor: (project, options) => isDue(project, { ...options, git: gitStub }),
-    refresh: async () => { refreshed++; return { action: 'refreshed' }; },
-    getKey: () => ({ key: 'fixture-secret', from: 'fixture' }),
+    read: () => [p], collect: () => null, dueFor: (project, options) => isDue(project, { ...options, git: gitStub }),
+    resolve: () => runner, start: () => assert.fail('no job for an excluded repository'),
   }));
-  assert.equal(refreshed, 0);
   assert.equal(payload.reports[0].action, 'excluded');
   assert.equal(payload.counts.excluded, 1);
   assert.equal(payload.counts.withPages, 0);
@@ -362,7 +337,7 @@ test('openwiki exclude adds by name or path, lists, and removes', async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-exclude-cmd-'));
   t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
   const configPath = path.join(dir, 'openwiki.json');
-  fs.writeFileSync(configPath, JSON.stringify({ provider: 'openrouter', model: 'fixture/model' }));
+  fs.writeFileSync(configPath, JSON.stringify({ timeout_ms: 2400000 }));
   const clone = path.join(dir, 'clone'), backup = path.join(dir, 'backup.bak');
   const deps = {
     read: () => [{ name: 'clone', root: clone }],
@@ -371,7 +346,7 @@ test('openwiki exclude adds by name or path, lists, and removes', async t => {
   };
   let payload = await quiet(() => excludeCommand(['clone', backup, '--json'], deps));
   assert.deepEqual(payload.exclude, [backup, clone].sort());
-  assert.equal(loadOpenWikiConfig({ configPath }).model, 'fixture/model', 'Other settings survive');
+  assert.equal(loadOpenWikiConfig({ configPath }).timeout_ms, 2400000, 'Other settings survive');
   payload = await quiet(() => excludeCommand(['--json'], deps));
   assert.equal(payload.changed, false);
   assert.equal(payload.exclude.length, 2);
@@ -394,112 +369,6 @@ test('generate refuses an excluded repository', async t => {
   t.after(() => fs.writeFileSync(process.env.OPENWIKI_CONFIG_PATH, saved));
   setExcludedRoots([root]);
   await assert.rejects(generateWiki({ targetPath: root, dryRun: true }), /excluded from OpenWiki/);
-});
-
-test('propagation skips excluded repositories and unfinished wikis', async t => {
-  const mine = fixture(t), clone = { ...fixture(t), excluded: true }, unfinished = fixture(t, { pages: false });
-  const payload = await propagateUpdates({
-    dryRun: true,
-    statePath: path.join(configHome, 'upstream-state.json'),
-    projectsReader: () => [mine, clone, unfinished],
-  });
-  assert.deepEqual(payload.reports.map((r) => r.name), [mine.name]);
-});
-
-for (const asyncRun of [false, true]) {
-  test(`the attempt start is recorded before the generator runs (${asyncRun ? 'async' : 'sync'})`, async t => {
-    const p = fixture(t);
-    const check = () => {
-      const started = read(p.root, '.refresh-started.json');
-      assert.equal(started.startedAt, new Date(Date.parse(completedAt)).toISOString());
-      assert.equal(started.sourceCommit, commit);
-    };
-    const options = { key: 'fixture-secret', binary: 'fixture-generator', git: gitStub, now: Date.parse(completedAt), clock: () => Date.parse(completedAt) };
-    if (asyncRun) await refreshProjectAsync(p, { ...options, spawnProcess: child(proc => { check(); proc.emit('close', null, 'SIGTERM'); }) });
-    else refreshProject(p, { ...options, run: (bin, args) => { if (bin === 'git') return gitStub(bin, args); check(); return { status: null, signal: 'SIGTERM' }; } });
-    assert.equal(isDue(p, { git: gitStub, now: Date.parse(completedAt) + 60 * 1000 }).due, false);
-  });
-}
-
-test('no generation starts without time to finish inside the budget', async t => {
-  const projects = [fixture(t), fixture(t), fixture(t)];
-  let now = 0, started = 0;
-  await capture(async () => {
-    const result = await refreshCommand(['--apply', '--concurrency=1', '--budget-ms=540000', '--json'], {
-      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model', timeout_ms: 300000 }), getKey: () => ({ key: 'fixture-key' }),
-      clock: () => now,
-      refresh: async () => { started++; now += 250000; return { action: 'refreshed', generationCommit: commit, generationTime: completedAt }; },
-    });
-    assert.equal(started, 1, 'the second generation would end after the budget');
-    assert.equal(result.counts.deferred, 2);
-    assert.match(result.note, /2 project\(s\) not started: fewer than 300s left/);
-    assert.equal(result.ok, true, 'deferred work is not a failure');
-  });
-});
-
-// REFRESH-STALL-01: a per-wiki timeout above the run budget started nothing
-// every night from 2026-11-18 while the run reported success.
-test('a per-wiki timeout longer than the run budget fails the run and names both limits', async t => {
-  const projects = [fixture(t), fixture(t)];
-  let started = 0;
-  await capture(async () => {
-    process.exitCode = 0;
-    const result = await refreshCommand(['--apply', '--budget-ms=540000', '--json'], {
-      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model', timeout_ms: 900000 }), getKey: () => ({ key: 'fixture-key' }),
-      clock: () => 0,
-      refresh: async () => { started++; return { action: 'refreshed' }; },
-    });
-    assert.equal(started, 0);
-    assert.equal(result.ok, false);
-    assert.equal(result.counts.deferred, 2);
-    assert.match(result.error, /one wiki may take 900s .* this run has 540s/);
-    assert.equal(process.exitCode, 1);
-    process.exitCode = 0;
-  });
-});
-
-test('due work that starts nothing is a failed run', async t => {
-  const projects = [fixture(t)];
-  await capture(async () => {
-    process.exitCode = 0;
-    const result = await refreshCommand(['--apply', '--budget-ms=400000', '--json'], {
-      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model', timeout_ms: 300000 }), getKey: () => ({ key: 'fixture-key' }),
-      clock: (() => { let calls = 0; return () => (calls++ === 0 ? 0 : 200000); })(),
-      refresh: async () => assert.fail('must not start'),
-    });
-    assert.equal(result.ok, false);
-    assert.match(result.error, /1 project\(s\) due and none started/);
-    assert.equal(process.exitCode, 1);
-    process.exitCode = 0;
-  });
-});
-
-test('a credit refusal stops the remaining queue', async t => {
-  const projects = [fixture(t), fixture(t), fixture(t), fixture(t)];
-  let started = 0;
-  await capture(async () => {
-    const result = await refreshCommand(['--apply', '--concurrency=1', '--json'], {
-      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model' }), getKey: () => ({ key: 'fixture-key' }),
-      refresh: async () => { started++; return { action: 'failed', reason: 'Provider returned error: 402 This request requires more credits' }; },
-    });
-    assert.equal(started, 1);
-    assert.equal(result.counts.failed, 1);
-    assert.equal(result.counts.deferred, 3);
-    assert.match(result.note, /refused .* for credit/);
-    assert.equal(process.exitCode, 1);
-  });
-});
-
-test('auto-refresh budget sits a minute inside its task timeout', async t => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-manifest-'));
-  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
-  const manifest = path.join(dir, 'plugin.json');
-  fs.writeFileSync(manifest, JSON.stringify({ tasks: [{ command: 'auto-refresh', timeout_ms: 600000 }] }));
-  assert.equal(autoRefreshBudgetMs(manifest), 540000);
-  assert.equal(autoRefreshBudgetMs(path.join(dir, 'missing.json')), 540000);
-  const shipped = JSON.parse(fs.readFileSync(new URL('../plugin.json', import.meta.url), 'utf8'));
-  const task = shipped.tasks.find(entry => entry.command === 'auto-refresh');
-  assert.equal(task.placement, 'selected-node', 'the scheduled refresh runs only where an operator selects it');
 });
 
 // REFRESH-COST-02: refresh from real changes, on a schedule, with a chosen model.
@@ -559,43 +428,8 @@ test('ignorePathspecs anchors root patterns and globs bare names', () => {
   assert.deepEqual(ignorePathspecs(['yarn.lock', '/AGENTS.md', '/.claude/skills/ssss/']), [':(exclude,glob)**/yarn.lock', ':(exclude)AGENTS.md', ':(exclude).claude/skills/ssss']);
 });
 
-test('no configured model stops a refresh before credentials or any generator run', async t => {
-  const p = fixture(t);
-  assert.throws(() => buildGeneratorInvocation({ config: {} }), /No OpenWiki model is configured/);
-  await capture(async () => {
-    const result = await refreshCommand(['--apply', '--json'], {
-      read: () => [p], dueFor: () => ({ due: true }), configFor: () => ({ model: null }),
-      getKey: () => assert.fail('must not read a credential'), refresh: () => assert.fail('must not refresh'),
-    });
-    assert.equal(result, undefined);
-    assert.equal(process.exitCode, 1);
-  });
-});
 
-test('the generator receives the configured model and the ignore block is written first', async t => {
-  const p = fixture(t);
-  const options = { key: 'fixture-secret', binary: 'fixture-generator', git: gitStub, clock: () => Date.parse(completedAt) };
-  await refreshProjectAsync(p, { ...options, model: 'fixture/chosen', spawnProcess: child((proc, args) => {
-    assert.deepEqual(args.slice(-2), ['--modelId', 'fixture/chosen']);
-    assert.ok(fs.readFileSync(path.join(p.root, '.openwikiignore'), 'utf8').includes('package-lock.json'));
-    complete(p.root);
-    proc.emit('close', 0, null);
-  }) });
-});
-
-test('repositories refresh two at a time by default', async t => {
-  const projects = [fixture(t), fixture(t), fixture(t), fixture(t)];
-  let running = 0, peak = 0;
-  await capture(async () => {
-    await refreshCommand(['--apply', '--json'], {
-      read: () => projects, dueFor: () => ({ due: true }), configFor: () => ({ model: 'fixture/model' }), getKey: () => ({ key: 'fixture-key' }),
-      refresh: async () => { running++; peak = Math.max(peak, running); await new Promise(r => setTimeout(r, 5)); running--; return { action: 'refreshed' }; },
-    });
-  });
-  assert.equal(peak, 2);
-});
-
-test('schedule selects, reports and clears the node that runs the nightly refresh', async () => {
+test('schedule selects, reports and clears the node that runs the nightly refresh, with its job model', async () => {
   let record = { task_nodes: { other: 'cloud' } };
   const core = {
     getPlugin: () => ({ valid: true, manifest: { tasks: [{ command: 'auto-refresh', schedule: '20 1-5 * * *', placement: 'selected-node' }] } }),
@@ -604,14 +438,18 @@ test('schedule selects, reports and clears the node that runs the nightly refres
     getMeshSelf: () => ({ hostname: 'macmini.mesh.example' }),
   };
   await capture(async (output) => {
-    await scheduleCommand(['--node', 'self', '--json'], { core, config: () => ({ model: 'fixture/model' }) });
+    await scheduleCommand(['--node', 'self', '--json'], { core, runner: () => runner });
     assert.deepEqual(record.task_nodes, { other: 'cloud', 'auto-refresh': 'macmini.mesh.example' });
-    assert.deepEqual(JSON.parse(output.at(-1)), { ok: true, task: 'auto-refresh', schedule: '20 1-5 * * *', placement: 'selected-node', node: 'macmini.mesh.example', model: 'fixture/model', ready: true });
-    await scheduleCommand(['--off', '--json'], { core, config: () => ({ model: null }) });
+    assert.deepEqual(JSON.parse(output.at(-1)), { ok: true, task: 'auto-refresh', schedule: '20 1-5 * * *', placement: 'selected-node', node: 'macmini.mesh.example', agent: 'codex', model: 'fixture-model', ready: true });
+    await scheduleCommand(['--off', '--json'], { core, runner: () => { throw new Error('No ai-models profile'); } });
     assert.deepEqual(record.task_nodes, { other: 'cloud' });
-    assert.equal(JSON.parse(output.at(-1)).ready, false);
-    await scheduleCommand(['--node', '--json'], { core, config: () => ({}) });
+    const off = JSON.parse(output.at(-1));
+    assert.equal(off.ready, false);
+    assert.match(off.runnerError, /No ai-models profile/);
+    await scheduleCommand(['--node', '--json'], { core, runner: () => runner });
     assert.equal(JSON.parse(output.at(-1)).ok, false);
+    await scheduleCommand(['--task', 'watch', '--json'], { core, runner: () => runner });
+    assert.equal(JSON.parse(output.at(-1)).ok, false, 'the release watcher was removed');
   });
 });
 
