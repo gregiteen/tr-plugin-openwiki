@@ -28,3 +28,5 @@
 - [ ] Verify a later bounded incremental run is accepted and the wiki is current.
 
 - `2026-11-30T18:42:46Z` | Codex | Full owner gate passed. The Mini stores the capped update code and the cancelled job's failure receipt. The last accepted wiki remains active.
+
+- 2026-12-01T21:02:11Z — Codex verified the owner dependency update to SSSS 0.14.8. The configured gate commands passed on the Mac mini. Project scaffold repair separately reported a current 0.14.8 receipt.
