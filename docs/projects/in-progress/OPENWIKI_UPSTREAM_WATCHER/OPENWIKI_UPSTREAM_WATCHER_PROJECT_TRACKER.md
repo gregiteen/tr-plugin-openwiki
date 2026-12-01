@@ -195,4 +195,4 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 - [x] Refused-at-launch jobs are collected as `not-started`, ignored by `lastAttemptStart`, and selected again in the same run
 - [x] `breakerHeadroom` limits new jobs: none while the breaker is open, otherwise the hour's remaining budget at 3M per job; a budget deferral is not a failed run
 - [x] `npm test` 101/101; gate exit 0; 0.5.1 carries Codex's 3M update-job cap
-- [ ] Install, collect the refused jobs, push, propagate
+- [x] Installed on the Mini; the live run collected the refused tr-plugin-auth and tr-plugin-code-quality jobs as not started (both due again, not held) and started chronosphere and documenso within budget (breaker 4.5M of 15M). documenso is a fork of documenso/documenso: its job was cancelled and the repository excluded. Pushed (e6b8043); OpenWiki 0.5.1 on the cloud node and the MacBook; Metaharness 0.5.22 installed on the MacBook from the Mini peer (the GitHub install had timed out twice)
