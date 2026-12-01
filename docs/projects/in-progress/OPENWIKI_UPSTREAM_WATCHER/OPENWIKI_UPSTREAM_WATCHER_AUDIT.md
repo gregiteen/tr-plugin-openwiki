@@ -172,3 +172,7 @@ The same upstream release was announced successfully on the Mac mini. On the clo
 - `meta-harness dispatch` refused any timeout above 540 s even in the background (fixed in Metaharness MH-BACKGROUND-LENGTH: local background jobs may run 90 minutes).
 - A dispatched write job commits on its own branch `meta-harness/dispatch-<uuid>` from HEAD; nothing reaches the checkout unless OpenWiki brings it back.
 - The upstream release watcher (`watch`, `propagate`, the `0 */4` task) exists only to rebuild the vendored generator; with the generator gone it has no purpose.
+
+### A-007 — The nightly refresh stalls behind the Metaharness circuit breaker (2026-11-30)
+
+The 2026-11-30 05:20 run exited 1: Metaharness refused the `ssss` and `total-recall` jobs at launch (`failureKind: circuit-breaker`, 25.2M background tokens in the hour against 15M), and jobs started at 12:21Z for tr-plugin-auth and tr-plugin-code-quality were refused the same way within a second. Each refusal was collected as a failed attempt, so `lastAttemptStart` held the wiki for 6 hours, and the run kept launching while the breaker was open. 38 wikis stayed due. Update jobs can use up to 3M tokens each (UPDATE_JOB_MAX_TOKENS, Codex 2026-11-30, uncommitted).

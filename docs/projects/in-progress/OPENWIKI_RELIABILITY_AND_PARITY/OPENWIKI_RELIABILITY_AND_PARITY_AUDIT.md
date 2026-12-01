@@ -42,3 +42,7 @@ An end-to-end source audit of `tr-plugin-openwiki` across generation/refresh, re
 
 ## 3. Verification Baseline
 - `npm test` in `/Users/gregoryiteen/github/tr-plugin-openwiki`: 95 passed, 0 failed.
+
+## 2026-11-30 refresh admission audit
+
+The scheduled owner starts and collects independent Metaharness jobs and already defers projects when its slots are occupied. The refresh request has a wall timeout but no token limit. The live incremental retry exceeded 1.7 million tokens within its first few minutes. Retain existing wiki content until acceptance.

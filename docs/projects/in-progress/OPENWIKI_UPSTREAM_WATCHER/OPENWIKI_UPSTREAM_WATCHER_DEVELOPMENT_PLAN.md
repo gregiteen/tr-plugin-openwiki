@@ -107,3 +107,6 @@ Add the watch placement flag and manifest contract. Select the Mac mini, exercis
 4. `refreshCommand`, `auto-refresh`, `generate` on jobs; `isDue` running state.
 5. Delete the generator, `token`, provider config, `secrets`, the upstream watcher and its task, UI chunks and their tests; update SKILL.md, the quick start and the panel.
 6. Full `npm test`, `code-quality-check --tier remote`, install, one real refresh of one wiki end to end, then the nightly run; push; propagate to the mesh.
+
+## REFRESH-BREAKER-01
+1. Not-started collection and `lastAttemptStart`. 2. Breaker headroom before dispatch. 3. Tests. 4. Commit with the 3M update-job cap; gate; install; collect the four refused jobs; push; propagate.

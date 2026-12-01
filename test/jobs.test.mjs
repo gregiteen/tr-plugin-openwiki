@@ -106,6 +106,7 @@ test('starting a job dispatches a background write job and records it', t => {
   assert.equal(request.model, 'fixture-model');
   assert.equal(request.cwd, p.root);
   assert.equal(request.timeoutMs, 1800000);
+  assert.equal(request.maxTokens, 3_000_000);
   assert.deepEqual(request.permissions, { read: true, write: true });
   assert.match(request.prompt, /Update the OpenWiki documentation/);
   assert.deepEqual(readMarker(p, '.refresh-started.json'), { startedAt: '2026-11-29T01:20:00.000Z', sourceCommit: p.head, mode: 'update', job: 'job-9', log: '/tmp/job-9.log', agent: 'codex', model: 'fixture-model' });
@@ -252,4 +253,31 @@ test('front matter needs a title and a description', () => {
 test('acceptJobCommit refuses a job that changed nothing', t => {
   const p = repo(t);
   assert.deepEqual(acceptJobCommit(p.root, { commit: p.head, base: p.head, mode: 'update', git }), { ok: false, reason: 'the job changed no file' });
+});
+
+test('a job refused at launch is collected as not started and keeps the last generation', t => {
+  const p = repo(t);
+  const prior = { commit: 'b'.repeat(40), completedAt: '2026-11-01T00:00:00.000Z' };
+  fs.writeFileSync(path.join(p.root, 'openwiki', '.generation.json'), JSON.stringify(prior));
+  record(p, t, { result: { ok: false, failureKind: 'circuit-breaker', launchPrevented: true, error: 'Metaharness circuit breaker tripped' } });
+  const report = collectJob(p, { git });
+  assert.equal(report.action, 'not-started');
+  assert.match(report.reason, /not started \(circuit-breaker\)/);
+  assert.equal(readMarker(p, '.refresh-started.json').notStarted, true);
+  assert.equal(readMarker(p, '.refresh-attempt.json').action, 'not-started');
+  assert.deepEqual(readMarker(p, '.generation.json'), prior);
+  assert.equal(pendingJob(p.root), null);
+});
+
+test('breaker headroom reads the Metaharness breaker and counts whole jobs', async () => {
+  const { breakerHeadroom } = await import('../src/jobs.mjs');
+  const answer = breaker => () => ({ status: 0, stdout: JSON.stringify({ ok: true, breaker }) });
+  assert.deepEqual(breakerHeadroom({ run: answer({ tripped: false, metrics: { tokens1h: 4_100_000 }, limits: { maxHourlyTokenBurn: 15_000_000 } }) }), { tripped: false, slots: 3, reason: null });
+  const full = breakerHeadroom({ run: answer({ tripped: false, metrics: { tokens1h: 13_000_000 }, limits: { maxHourlyTokenBurn: 15_000_000 } }) });
+  assert.equal(full.slots, 0);
+  assert.match(full.reason, /token budget/);
+  const open = breakerHeadroom({ run: answer({ tripped: true, reasons: ['1h background token burn (25,188,114) exceeded limit'] }) });
+  assert.equal(open.tripped, true);
+  assert.match(open.reason, /circuit breaker is open: 1h background token burn/);
+  assert.equal(breakerHeadroom({ run: () => ({ status: 1, stdout: '' }) }), null, 'an unreadable breaker leaves admission to dispatch');
 });

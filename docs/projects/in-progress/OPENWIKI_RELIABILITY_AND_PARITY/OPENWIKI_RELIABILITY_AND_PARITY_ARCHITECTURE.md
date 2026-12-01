@@ -13,3 +13,5 @@
   - `lintWikiHubs` delegates to `execOnMeshNode(node, ['lint', ...(allVaults ? ['--all-vaults'] : []), '--json'])` when `node` is a non-local mesh peer, matching `searchWikiHubs` and `buildKnowledgeGraph`.
 - **Native UI (`ui/panel.js`)**:
   - Uses existing `this.host.run('lint', ...)` operation and existing SSSS design tokens (`--color-*`, `--typography-*`, `--spacing-*`) without adding external dependencies.
+
+Give each update job at most 3 million tokens through the existing Metaharness `maxTokens` request. Two default concurrent updates then account for at most 6 million measured tokens before interruption. Explicit initial wiki generation keeps its existing behavior.

@@ -8,7 +8,7 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { runBootstrapCommand } from './src/bootstrap.mjs';
 import { describeRetention, hasWiki, isDue, readProjects, staleness } from './src/refresh.mjs';
-import { DEFAULT_JOB_TIMEOUT_MS, collectJob, resolveRunner, startJob } from './src/jobs.mjs';
+import { DEFAULT_JOB_TIMEOUT_MS, breakerHeadroom, collectJob, resolveRunner, startJob } from './src/jobs.mjs';
 
 const DEFAULT_REPO_CONCURRENCY = 2;
 import { loadOpenWikiConfig, setOpenWikiConfigValue, resetOpenWikiConfig, resolveConfigPath, setExcludedRoots, ALLOWED_CONFIG_KEYS } from './src/config.mjs';
@@ -31,7 +31,7 @@ import { refreshDiagnostics } from './src/refresh-diagnostics.mjs';
  */
 export async function refreshCommand(args, {
   read = readProjects, dueFor = isDue, collect = collectJob, start = startJob,
-  resolve = resolveRunner, configFor = loadOpenWikiConfig,
+  resolve = resolveRunner, configFor = loadOpenWikiConfig, budget = breakerHeadroom,
 } = {}) {
   if (args.includes('--help') || args.includes('-h')) {
     console.log('Usage: total-recall openwiki refresh [--repo <name>] [--apply [--concurrency <n>]] [--force] [--diagnostics [--slot <local-minute>]] [--json]');
@@ -76,7 +76,8 @@ export async function refreshCommand(args, {
     if (apply) {
       let collected = null;
       try { collected = collect(project); } catch (err) { collected = { ...project, action: 'failed', reason: `could not collect the wiki job: ${err.message}` }; }
-      if (collected) { reports.push(collected); continue; }
+      // A job refused before launch was not an attempt: the project is selected again below.
+      if (collected && collected.action !== 'not-started') { reports.push(collected); continue; }
     }
     let state;
     try {
@@ -117,6 +118,7 @@ export async function refreshCommand(args, {
   const due = reports.filter((r) => r.action === 'due');
   let note = null;
   let runError = null;
+  let budgetDeferred = false;
   if (apply) {
     const running = reports.filter((r) => r.action === 'running').length;
     // Wiki jobs run in the background on included usage; the default keeps two at once.
@@ -126,8 +128,13 @@ export async function refreshCommand(args, {
       concurrencyArg ? concurrencyArg.slice('--concurrency='.length) : (concurrencyIndex >= 0 ? args[concurrencyIndex + 1] : String(DEFAULT_REPO_CONCURRENCY)),
       10
     ) || DEFAULT_REPO_CONCURRENCY);
-    const slots = Math.max(0, concurrency - running);
+    let slots = Math.max(0, concurrency - running);
     let runner = null;
+    // Start no job the Metaharness circuit breaker would refuse: it is open, or the
+    // hour's background token budget cannot cover another wiki job.
+    const headroom = due.length && slots ? budget() : null;
+    const budgetReason = headroom && headroom.slots < slots ? headroom.reason : null;
+    if (headroom) slots = Math.min(slots, headroom.slots);
     if (due.length && slots) {
       try { runner = resolve(); } catch (error) { runError = error.message; }
     }
@@ -137,11 +144,11 @@ export async function refreshCommand(args, {
     for (const entry of due) {
       const index = reports.findIndex((r) => r.root === entry.root);
       if (!runner) {
-        reports[index] = { ...reports[index], action: 'deferred', reason: runError || `waiting for a free job slot (${running} of ${concurrency} running)` };
+        reports[index] = { ...reports[index], action: 'deferred', reason: runError || budgetReason || `waiting for a free job slot (${running} of ${concurrency} running)` };
         continue;
       }
       if (started >= slots) {
-        reports[index] = { ...reports[index], action: 'deferred', reason: `waiting for a free job slot (${concurrency} running)` };
+        reports[index] = { ...reports[index], action: 'deferred', reason: budgetReason || `waiting for a free job slot (${concurrency} running)` };
         continue;
       }
       let result;
@@ -157,14 +164,16 @@ export async function refreshCommand(args, {
       }
     }
     const deferred = reports.filter((r) => r.action === 'deferred').length;
-    if (deferred) note = `${deferred} due project(s) wait for a later run.`;
+    if (deferred) note = `${deferred} due project(s) wait for a later run.${budgetReason ? ` ${budgetReason}.` : ''}`;
+    budgetDeferred = Boolean(budgetReason);
   }
 
   const failed = reports.filter((r) => r.action === 'failed' || r.commitError);
   const dispatched = reports.filter((r) => r.action === 'dispatched').length;
   const running = reports.filter((r) => r.action === 'running').length;
-  // Due work that starts nothing while no job runs is a failed run, not a quiet success.
-  const stalled = apply && due.length > 0 && dispatched === 0 && running === 0;
+  // Due work that starts nothing while no job runs is a failed run, not a quiet success,
+  // unless the Metaharness budget held it (the breaker raises its own alert; the note says so).
+  const stalled = apply && due.length > 0 && dispatched === 0 && running === 0 && !budgetDeferred;
   const payload = {
     ok: failed.length === 0 && !stalled && !runError,
     error: runError || (stalled ? `${due.length} project(s) due and no job started` : undefined),

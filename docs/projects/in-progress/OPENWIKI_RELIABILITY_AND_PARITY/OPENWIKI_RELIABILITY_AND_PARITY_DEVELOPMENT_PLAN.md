@@ -13,3 +13,5 @@
    - Add link health (`lint`) action + issue summary and orphan listing to `ui/panel.js`.
 4. **Phase 4 — Tests & Verification**:
    - Add targeted unit tests covering all new behaviors and regressions; run full `npm test` and CLI smoke checks.
+
+Verify the update request includes the token bound. Verify the existing owner collects failures and keeps the last accepted wiki. Monitor the live retry and report collection separately.

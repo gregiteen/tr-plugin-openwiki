@@ -142,7 +142,7 @@ test('apply collects finished jobs before selecting due work, and a collected pr
     const result = await refreshCommand(['--apply', '--json'], {
       read: () => projects,
       collect: p => (p === projects[0] ? { ...p, action: 'refreshed', job: 'done-1' } : p === projects[1] ? { ...p, action: 'running', job: 'run-1' } : null),
-      dueFor: () => ({ due: true, mode: 'update' }), resolve: () => runner,
+      dueFor: () => ({ due: true, mode: 'update' }), resolve: () => runner, budget: () => null,
       start: (p, options) => { started.push([p.name, options.mode, options.runner, options.timeoutMs]); return { ...p, action: 'dispatched', job: 'new-1', agent: runner.agent, model: runner.model }; },
     });
     assert.deepEqual(started, [[projects[2].name, 'update', runner, 1800000]]);
@@ -157,7 +157,7 @@ test('jobs start two at a time by default, counting jobs already running', async
   await capture(async () => {
     const result = await refreshCommand(['--apply', '--json'], {
       read: () => projects, collect: p => (p === projects[0] ? { ...p, action: 'running' } : null),
-      dueFor: () => ({ due: true }), resolve: () => runner,
+      dueFor: () => ({ due: true }), resolve: () => runner, budget: () => null,
       start: p => { started++; return { ...p, action: 'dispatched', job: `job-${started}` }; },
     });
     assert.equal(started, 1, 'one slot is free while one job runs');
@@ -168,7 +168,7 @@ test('jobs start two at a time by default, counting jobs already running', async
   started = 0;
   await capture(async () => {
     const result = await refreshCommand(['--apply', '--concurrency=3', '--json'], {
-      read: () => projects, collect: () => null, dueFor: () => ({ due: true }), resolve: () => runner,
+      read: () => projects, collect: () => null, dueFor: () => ({ due: true }), resolve: () => runner, budget: () => null,
       start: p => { started++; return { ...p, action: 'dispatched' }; },
     });
     assert.equal(started, 3);
@@ -183,7 +183,7 @@ test('a failed start and a failed collection fail the run, and the rest still pr
     const result = await refreshCommand(['--apply', '--concurrency=5', '--json'], {
       read: () => projects,
       collect: p => { if (p === projects[0]) throw new Error('fixture collection error'); return null; },
-      dueFor: () => ({ due: true }), resolve: () => runner,
+      dueFor: () => ({ due: true }), resolve: () => runner, budget: () => null,
       start: p => { calls++; if (calls === 1) throw new Error('fixture dispatch error'); return { ...p, action: 'dispatched' }; },
     });
     assert.equal(calls, 2);
@@ -204,7 +204,7 @@ test('no usable model fails the run, names the cause last, and starts nothing', 
   await capture(async () => {
     const result = await refreshCommand(['--apply'], {
       read: () => projects, collect: () => null, dueFor: () => ({ due: true }),
-      resolve: () => { throw new Error('No ai-models profile openwiki/wiki. Set one: fixture'); }, start: () => assert.fail('must not start'),
+      budget: () => null, resolve: () => { throw new Error('No ai-models profile openwiki/wiki. Set one: fixture'); }, start: () => assert.fail('must not start'),
     });
     assert.equal(result.ok, false);
     assert.equal(result.counts.deferred, 1);
@@ -217,7 +217,7 @@ test('due work that starts nothing while no job runs is a failed run', async t =
   const projects = [fixture(t)];
   await capture(async () => {
     const result = await refreshCommand(['--apply', '--json'], {
-      read: () => projects, collect: () => null, dueFor: () => ({ due: true }), resolve: () => runner,
+      read: () => projects, collect: () => null, dueFor: () => ({ due: true }), resolve: () => runner, budget: () => null,
       start: p => ({ ...p, action: 'skipped', reason: 'not a git repository' }),
     });
     assert.equal(result.ok, false);
@@ -304,7 +304,7 @@ test('a registered repository with no wiki is reported, never created', async t 
   const p = fixture(t, { pages: false });
   const payload = await quiet(() => refreshCommand(['--apply', '--json'], {
     read: () => [p], collect: () => null, dueFor: (project, options) => isDue(project, { ...options, git: gitStub }),
-    resolve: () => runner, start: () => assert.fail('no job for a repository without a wiki'),
+    resolve: () => runner, budget: () => null, start: () => assert.fail('no job for a repository without a wiki'),
   }));
   assert.equal(payload.reports[0].action, 'no-wiki');
   assert.equal(payload.counts.due, 0);
@@ -316,7 +316,7 @@ test('an excluded repository is never refreshed, even when stale or forced', asy
   assert.deepEqual(isDue(p, { git: gitStub, force: true }), { due: false, excluded: true, reason: EXCLUDED });
   const payload = await quiet(() => refreshCommand(['--apply', '--force', '--json'], {
     read: () => [p], collect: () => null, dueFor: (project, options) => isDue(project, { ...options, git: gitStub }),
-    resolve: () => runner, start: () => assert.fail('no job for an excluded repository'),
+    resolve: () => runner, budget: () => null, start: () => assert.fail('no job for an excluded repository'),
   }));
   assert.equal(payload.reports[0].action, 'excluded');
   assert.equal(payload.counts.excluded, 1);
@@ -491,4 +491,63 @@ test('staleness subtracts version-only commits from the count', t => {
   const state = staleness(p.root, { git: onlyPins });
   assert.equal(state.commitsSince, 0);
   assert.equal(state.stale, false);
+});
+
+// REFRESH-BREAKER-01: the run starts no job the Metaharness circuit breaker would refuse.
+
+test('an open circuit breaker starts nothing and is not a failed run', async t => {
+  const projects = [fixture(t), fixture(t)];
+  await capture(async () => {
+    const result = await refreshCommand(['--apply', '--json'], {
+      read: () => projects, collect: () => null, dueFor: () => ({ due: true }), resolve: () => runner,
+      budget: () => ({ tripped: true, slots: 0, reason: 'Metaharness circuit breaker is open: 1h background token burn' }),
+      start: () => assert.fail('no job while the breaker is open'),
+    });
+    assert.equal(result.ok, true);
+    assert.equal(result.counts.deferred, 2);
+    assert.match(result.reports[0].reason, /circuit breaker is open/);
+    assert.match(result.note, /circuit breaker is open/);
+  });
+});
+
+test('the hour\'s token headroom limits how many jobs start', async t => {
+  const projects = [fixture(t), fixture(t), fixture(t)];
+  let started = 0;
+  await capture(async () => {
+    const result = await refreshCommand(['--apply', '--concurrency=3', '--json'], {
+      read: () => projects, collect: () => null, dueFor: () => ({ due: true }), resolve: () => runner,
+      budget: () => ({ tripped: false, slots: 1, reason: 'Metaharness token budget: 11000000 of 15000000' }),
+      start: p => { started++; return { ...p, action: 'dispatched' }; },
+    });
+    assert.equal(started, 1);
+    assert.equal(result.counts.deferred, 2);
+    assert.match(result.reports[2].reason, /token budget/);
+    assert.equal(result.ok, true);
+  });
+});
+
+test('a job refused at launch is selected again in the same run', async t => {
+  const p = fixture(t);
+  const started = [];
+  await capture(async () => {
+    const result = await refreshCommand(['--apply', '--json'], {
+      read: () => [p], collect: project => ({ ...project, action: 'not-started', reason: 'not started (circuit-breaker)' }),
+      dueFor: () => ({ due: true, mode: 'update' }), resolve: () => runner, budget: () => null,
+      start: project => { started.push(project.name); return { ...project, action: 'dispatched', job: 'retry' }; },
+    });
+    assert.deepEqual(started, [p.name]);
+    assert.equal(result.counts.dispatched, 1);
+    assert.equal(result.counts.failed, 0);
+  });
+});
+
+test('a refused launch does not hold the wiki for the retry interval', t => {
+  const p = fixture(t);
+  json(p.root, '.generation.json', { commit, completedAt: '2026-11-01T00:00:00.000Z' });
+  json(p.root, '.last-update.json', { updatedAt: '2026-11-01T00:00:00.000Z', status: 'complete' });
+  json(p.root, '.refresh-started.json', { startedAt: completedAt, job: 'j', log: '/tmp/j.log', collectedAt: completedAt, notStarted: true });
+  json(p.root, '.refresh-attempt.json', { startedAt: completedAt, action: 'not-started' });
+  assert.equal(isDue(p, { git: gitStub, now: Date.parse(completedAt) + 60 * 1000 }).due, true);
+  json(p.root, '.refresh-attempt.json', { startedAt: completedAt, action: 'failed' });
+  assert.equal(isDue(p, { git: gitStub, now: Date.parse(completedAt) + 60 * 1000 }).due, false, 'a real failed attempt still waits');
 });

@@ -16,3 +16,15 @@
 ## Action Log
 - **2026-11-13T23:34-07:00** | Agent | Created audit, PRD, architecture, development plan, and tracker. Baseline `npm test`: 95/95 passing.
 - **2026-11-13T23:36-07:00** | Agent | Implemented ORP-02..ORP-07 across `src/refresh.mjs`, `src/generate.mjs`, `src/upstream-watcher.mjs`, `src/mesh-vaults.mjs`, `src/search.mjs`, `src/markdown-links.mjs`, `src/graph.mjs`, `src/lint.mjs`, `ui/panel.js`, and `cli.mjs`. Verified `npm test` (100/100 pass) and CLI smoke checks (`lint --json`, `generate --dry-run`).
+
+### 2026-11-30 refresh token limit
+
+- [x] Verify the current incremental job lacked a per-job token limit.
+- [ ] Verify the request budget in the owner suite and installation.
+- [ ] Verify live collection for the Total Recall wiki retry.
+
+- [x] Verified the incremental update request includes a 3 million token budget and installed the tested owner on the Mini.
+- [x] Collected the live retry's cancelled result after it consumed about 3.13 million tokens. The job produced no accepted refresh.
+- [ ] Verify a later bounded incremental run is accepted and the wiki is current.
+
+- `2026-11-30T18:42:46Z` | Codex | Full owner gate passed. The Mini stores the capped update code and the cancelled job's failure receipt. The last accepted wiki remains active.

@@ -18,6 +18,7 @@ import { effectiveIgnores, ensureDefaultIgnores, hasWiki, isGitRepo, staleness }
 
 export const PROFILE = Object.freeze({ app: 'openwiki', use: 'wiki' });
 export const DEFAULT_JOB_TIMEOUT_MS = 30 * 60 * 1000;
+export const UPDATE_JOB_MAX_TOKENS = 3_000_000;
 const HARNESS_FOR_PROVIDER = Object.freeze({ openai: 'codex', anthropic: 'claude' });
 /** Files the plugin itself writes in openwiki/. A job never needs to change them, and the checks ignore them. */
 export const MARKER_FILES = Object.freeze(['.last-update.json', '.generation.json', '.refresh-started.json', '.refresh-attempt.json', '.run.json']);
@@ -109,7 +110,8 @@ export function startJob(project, { mode, runner, timeoutMs = DEFAULT_JOB_TIMEOU
   ensureDefaultIgnores(project.root);
   const prompt = buildJobPrompt({ name: project.name, root: project.root, mode: jobMode, generationCommit: before.generationCommit, head: before.head, ignores: effectiveIgnores(project.root) });
   const request = { agent: runner.agent, model: runner.model, cwd: project.root, prompt, permissions: { read: true, write: true },
-    timeoutMs, questionTimeoutMs: 60_000, name: `openwiki ${jobMode} ${project.name}` };
+    timeoutMs, questionTimeoutMs: 60_000, name: `openwiki ${jobMode} ${project.name}`,
+    ...(jobMode === 'update' ? { maxTokens: UPDATE_JOB_MAX_TOKENS } : {}) };
   const startedAt = new Date(clock()).toISOString();
   const launched = run(['meta-harness', 'dispatch', '--stdin', '--background', '--json'], { input: JSON.stringify(request) });
   const body = parseJson(launched.stdout);
@@ -144,6 +146,21 @@ export function jobState(record, { exists = fs.existsSync, read = (file) => fs.r
 
 function processAlive(pid) {
   try { process.kill(pid, 0); return true; } catch (error) { return error.code === 'EPERM'; }
+}
+
+/**
+ * How many update jobs the Metaharness circuit breaker leaves room for this hour.
+ * Returns null when the breaker cannot be read; dispatch's own admission then decides.
+ */
+export function breakerHeadroom({ run = tr, perJobTokens = UPDATE_JOB_MAX_TOKENS } = {}) {
+  const checked = run(['meta-harness', 'alerts', 'check', '--dry-run', '--json']);
+  const breaker = parseJson(checked.stdout)?.breaker;
+  if (checked.status !== 0 || !breaker) return null;
+  if (breaker.tripped) return { tripped: true, slots: 0, reason: `Metaharness circuit breaker is open: ${(breaker.reasons || []).join('; ') || 'tripped'}` };
+  const limit = Number(breaker.limits?.maxHourlyTokenBurn), used = Number(breaker.metrics?.tokens1h);
+  if (!Number.isFinite(limit) || !Number.isFinite(used)) return { tripped: false, slots: Infinity, reason: null };
+  const slots = Math.max(0, Math.floor((limit - used) / perJobTokens));
+  return { tripped: false, slots, reason: slots ? null : `Metaharness token budget: ${used} of ${limit} background tokens used this hour; a wiki job may use ${perJobTokens}` };
 }
 
 /** Does a page start with front matter that has a title and a description? */
@@ -212,6 +229,12 @@ export function collectJob(project, { run = tr, git = gitRun, clock = Date.now, 
   let action, reason = null, files = [];
   if (status.state === 'lost') {
     action = 'failed'; reason = status.reason;
+  } else if (!result.ok && result.launchPrevented) {
+    // Metaharness refused before any agent ran (circuit breaker, quota). That is not an
+    // attempt: it must not hold the wiki for the retry interval.
+    action = 'not-started';
+    reason = `job ${record.job} not started${result.failureKind ? ` (${result.failureKind})` : ''}: ${String(result.error || 'refused at launch').slice(0, 300)}`;
+    if (result.queued && result.queueId) run(['meta-harness', 'usage-cancel', String(result.queueId), '--json']);
   } else if (!result.ok) {
     action = 'failed';
     reason = `job ${record.job} failed${result.failureKind ? ` (${result.failureKind})` : ''}: ${String(result.error || result.response || 'no error reported').slice(0, 500)}`;
@@ -238,7 +261,7 @@ export function collectJob(project, { run = tr, git = gitRun, clock = Date.now, 
   }
   const attempt = { startedAt: record.startedAt, completedAt, sourceCommit: record.sourceCommit, action, mode: record.mode, job: record.job, log: record.log, agent: record.agent, model: record.model, branch: result.branch || null, commit: result.commit || null, reason, files };
   writeMarker(project.root, '.refresh-attempt.json', attempt);
-  writeMarker(project.root, '.refresh-started.json', { ...record, collectedAt: completedAt });
+  writeMarker(project.root, '.refresh-started.json', { ...record, collectedAt: completedAt, ...(action === 'not-started' ? { notStarted: true } : {}) });
   const report = { ...project, action, reason, mode: record.mode, job: record.job, files: files.length };
   if (action === 'initialized' || action === 'refreshed') {
     writeMarker(project.root, '.last-update.json', { updatedAt: completedAt, command: record.mode, gitHead: record.sourceCommit, model: record.model, status: 'complete' });

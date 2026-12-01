@@ -189,3 +189,10 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 - [ ] Push both plugins; propagate to the mesh
 
 - `2026-11-29T20:15Z` | Claude Opus 5.5 (Claude Desktop, Mac mini) | REFRESH-JOBS-01: `src/jobs.mjs`, refresh/auto-refresh/generate on Metaharness jobs, provider/key/model code, bundled generator and upstream watcher removed (0.5.0). `npm test` 95/95, gate exit 0, installed. Live: profile `openwiki/wiki` (openai gpt-6.2-sol, fallback anthropic claude-sonnet-5-5); tr-plugin-domains refreshed end to end by job `mx2982gk-dde5d91d`. Metaharness 0.5.11 (background dispatch up to 90 min) and 0.5.12 (strict Codex output schema), 515/515, gate exit 0. |
+
+## REFRESH-BREAKER-01 — 2026-11-30
+
+- [x] Refused-at-launch jobs are collected as `not-started`, ignored by `lastAttemptStart`, and selected again in the same run
+- [x] `breakerHeadroom` limits new jobs: none while the breaker is open, otherwise the hour's remaining budget at 3M per job; a budget deferral is not a failed run
+- [x] `npm test` 101/101; gate exit 0; 0.5.1 carries Codex's 3M update-job cap
+- [ ] Install, collect the refused jobs, push, propagate

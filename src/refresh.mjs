@@ -289,9 +289,12 @@ export function stillGenerating(root) {
  * when it is collected; `.last-update.json` when its pages are accepted.
  */
 export function lastAttemptStart(root, generatedAt = null) {
+  // A job Metaharness refused before launch is not an attempt.
+  const started = readJson(path.join(root, 'openwiki', '.refresh-started.json'));
+  const attempt = readJson(path.join(root, 'openwiki', '.refresh-attempt.json'));
   const times = [
-    readJson(path.join(root, 'openwiki', '.refresh-started.json'))?.startedAt,
-    readJson(path.join(root, 'openwiki', '.refresh-attempt.json'))?.startedAt,
+    started?.notStarted ? null : started?.startedAt,
+    attempt?.action === 'not-started' ? null : attempt?.startedAt,
     generatedAt,
   ].map((value) => (typeof value === 'string' ? Date.parse(value) : NaN)).filter(Number.isFinite);
   return times.length ? Math.max(...times) : NaN;

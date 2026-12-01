@@ -87,3 +87,7 @@ Schedule release announcements on one operator-selected mesh node. Keep refresh 
 - A rejected or failed job leaves the checkout untouched, keeps its branch, records the cause and fails the run. A job waiting on quota is cancelled in the Metaharness queue; the next night selects it again.
 - `generate --repo <name>` starts the same job in init mode; the next refresh collects it.
 - Removed: the bundled generator, `token`, provider config keys, `secrets`, the upstream watcher and its task, and their UI chunks and tests.
+
+## REFRESH-BREAKER-01
+- A job Metaharness refused before launch (`launchPrevented`: circuit breaker, quota) is collected as not started: it is not an attempt, holds nothing, and the wiki can start again in the same run.
+- Before starting jobs the run reads `meta-harness alerts check --dry-run --json`. With the breaker tripped it starts nothing and says why; otherwise it starts at most `floor((maxHourlyTokenBurn − tokens1h) / 3M)` jobs within the concurrency limit. A deferral for budget is not a failed run.

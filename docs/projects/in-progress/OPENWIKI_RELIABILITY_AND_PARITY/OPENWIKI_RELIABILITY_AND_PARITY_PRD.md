@@ -15,3 +15,5 @@
 - **REQ-3 (Lint & Graph Accuracy)**: Strip fenced code blocks and inline code before extracting Markdown links and wikilinks. Prefer same-repository targets over global basename fallbacks. Support remote `--node` execution in `lintWikiHubs` via `execOnMeshNode`.
 - **REQ-4 (Native UI Lint & Orphan Visibility)**: Add a "Check health" (`lint`) section/action in `ui/panel.js` respecting the workspace/all-vaults scope selector, and display orphan details in the topology view.
 - **REQ-5 (Propagation Credit Guard)**: `propagateUpdates` must stop processing remaining repositories if a provider returns a credit refusal (`402`).
+
+Bound incremental OpenWiki refresh jobs in Metaharness and keep failed outputs on record through the existing owner workflow.
