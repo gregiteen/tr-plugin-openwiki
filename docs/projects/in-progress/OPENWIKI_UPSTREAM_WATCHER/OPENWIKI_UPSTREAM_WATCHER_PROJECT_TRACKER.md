@@ -201,7 +201,7 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 
 - [x] Repair update prompts and the dispatch goal. Align the OpenWiki skill.
 - [x] Verify recorded-range, missing-marker and init behavior in the jobs fixtures, including the 3M update cap.
-- [ ] Pass both configured Code Quality gates on the exact candidate revision.
+- [x] Pass both configured Code Quality gates on the repair revision.
 - [ ] Obtain operator release authority. Promote the gated revision to the linked Mac mini install and verify the next selected-node refresh and collected result.
 
 ## Action Log
@@ -211,3 +211,4 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 | 2026-12-02T09:27:53Z | Codex | Verify isolated base and record REFRESH-REVIEW-01 in all five project documents | Read-only receipt status confirms `mx5x3ewk-4167473d` failed the goal check and included unrelated pages in the requested review. Record bounded incremental review and comprehensive review when the generation commit is absent. | `d1fe7f2`; `total-recall meta-harness watch mx5x3ewk-4167473d --tail 8 --json`; audit and Git diff reference |
 | 2026-12-02T09:27:53Z | Codex | Record the operator’s read-only comparison on the exact receipt ranges | Name-status versus full diff, in lines and bytes: gro-crm 39 / 1,326 versus 74,422 / 2,596,334; chronosphere 262 / 15,360 versus 71,374 / 2,907,565; festech.live 259 / 15,293 versus 92,262 / 5,606,453. | REFRESH-REVIEW-01 audit table and Automations record `plugin-tasks:5c49b6f3515142ff0b12` |
 | 2026-12-02T09:30:33Z | Codex | Recover the routed source and complete the dispatch regression tests in the isolated owner worktree | Included-plan job `mx5x8sqp-e136eb38` reached its token limit and saved the source, skill and project edits in `9f28abd`. The alert responder required actual page corrections in the goal and added tests for the pinned range, legacy update and init. The 02:20 slot remains the latest recorded failure. Both jobs it launched have since failed their goal checks. | `node --test test/jobs.test.mjs` on the Mac mini, 20 passed, exit 0. `total-recall git diff --check` passed. |
+| 2026-12-02T09:31:28Z | Codex | Independently verify the committed repair on the Mac mini | Plugin compliance and all 102 package tests passed on clean revision `8d3b2ec43e6ed675e63fb442571a7fd704ed16ef`. Full gate exit 0, two gates ran and none were skipped. Release remains pending operator authorization. The live checkout retains its pre-existing package pin edits. | Code Quality run `a865e0f3-ad31-4438-870c-f2667b89e823` and the underlying test log. |
