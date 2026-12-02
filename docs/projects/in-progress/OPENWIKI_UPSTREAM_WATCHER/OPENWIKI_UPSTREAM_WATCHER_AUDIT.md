@@ -176,3 +176,17 @@ The same upstream release was announced successfully on the Mac mini. On the clo
 ### A-007 — The nightly refresh stalls behind the Metaharness circuit breaker (2026-11-30)
 
 The 2026-11-30 05:20 run exited 1: Metaharness refused the `ssss` and `total-recall` jobs at launch (`failureKind: circuit-breaker`, 25.2M background tokens in the hour against 15M), and jobs started at 12:21Z for tr-plugin-auth and tr-plugin-code-quality were refused the same way within a second. Each refusal was collected as a failed attempt, so `lastAttemptStart` held the wiki for 6 hours, and the run kept launching while the breaker was open. 38 wikis stayed due. Update jobs can use up to 3M tokens each (UPDATE_JOB_MAX_TOKENS, Codex 2026-11-30, uncommitted).
+
+## REFRESH-REVIEW-01 — Refresh review scope (2026-12-02)
+
+- **Observed.** Mac mini Automations record `plugin-tasks:5c49b6f3515142ff0b12` collected `mx4tohdl-eb47e512` at 01:20 after it exceeded the 3M cap (3,039,989 input tokens and 12,268 output). At 02:20, `mx5v00mf-a95cb904` and `mx5v01ia-88396c17` failed the goal check for inaccurate or unverified file and line citations. One used truncated diff output and omitted cited files outside the OpenWiki ignore list. The gate accepted neither result. The same slot launched `mx5x3ewk-4167473d`, whose terminal goal check also demanded review of unrelated, untouched pages. The reviewed report showed no later successful slot.
+- **Read-only reproduction on the exact receipt ranges.** The table gives lines and bytes for the path inventory and full diff, respectively.
+
+  | Repository | Name-status | Full diff |
+  | --- | ---: | ---: |
+  | gro-crm | 39 lines / 1,326 bytes | 74,422 lines / 2,596,334 bytes |
+  | chronosphere | 262 lines / 15,360 bytes | 71,374 lines / 2,907,565 bytes |
+  | festech.live | 259 lines / 15,293 bytes | 92,262 lines / 5,606,453 bytes |
+
+- **Prompt contribution.** At `d1fe7f2`, `buildJobPrompt` requests an unbounded diff and a completion summary without explicit evidence checks. Metaharness falls back to the task prompt as its goal. The receipts and reproduction support changing both instructions. They do not quantify how much of the token count the prompt caused. Git documents the name-status inventory and path-scoped comparison. [Git diff reference](https://git-scm.com/docs/git-diff)
+- **Baseline and limits.** The owner reports `npm test` passed 101/101 on the Mac mini at baseline. Live validation of the repaired job remains release-gated.

@@ -91,3 +91,7 @@ Schedule release announcements on one operator-selected mesh node. Keep refresh 
 ## REFRESH-BREAKER-01
 - A job Metaharness refused before launch (`launchPrevented`: circuit breaker, quota) is collected as not started: it is not an attempt, holds nothing, and the wiki can start again in the same run.
 - Before starting jobs the run reads `meta-harness alerts check --dry-run --json`. With the breaker tripped it starts nothing and says why; otherwise it starts at most `floor((maxHourlyTokenBurn − tokens1h) / 3M)` jobs within the concurrency limit. A deferral for budget is not a failed run.
+
+## REFRESH-REVIEW-01
+
+With a recorded generation commit, review all changed source through the pinned job revision and the wiki pages and claims affected by those changes. Require a complete name-status inventory, bounded diff and source reads, and adherence to the OpenWiki ignore scope. With no recorded generation commit, check every existing page and its claims against pinned source. Verify each changed claim and citation and check affected wiki links and reachability before summarizing. Report any actual incomplete review in scope. Keep init, runner policy, the 3M update cap and existing acceptance checks.

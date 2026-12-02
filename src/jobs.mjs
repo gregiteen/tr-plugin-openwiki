@@ -71,19 +71,27 @@ export function resolveRunner({ run = tr } = {}) {
   throw new Error(`No usable target in ai-models profile ${PROFILE.app}/${PROFILE.use}: ${refused.join('; ')}`);
 }
 
-/** The instructions a wiki job receives. Kept to what the checks in collectJob enforce, plus the page conventions. */
+/** The instructions a wiki job receives for source review and page edits. */
 export function buildJobPrompt({ name, root, mode, generationCommit = null, head = '', ignores = [] }) {
+  const revision = head || 'HEAD';
+  const range = `${generationCommit}..${revision}`;
   const scope = mode === 'init'
     ? [
       `Create the OpenWiki documentation for the repository "${name}" in openwiki/.`,
       'Read the source and tests first. Write openwiki/quickstart.md (what the project is, how to run it, a map of the other pages) and openwiki/index.md (links to every page), then one page per major area: architecture, each subsystem, data and storage, interfaces (CLI, API, UI), configuration, testing and operations. Use subdirectories with their own index.md when an area needs several pages.',
     ]
     : [
-      `Update the OpenWiki documentation of the repository "${name}" in openwiki/ so it matches the code at HEAD${head ? ` (${head})` : ''}.`,
-      generationCommit
-        ? `The pages were last generated at commit ${generationCommit}. Start from \`git log --stat ${generationCommit}..HEAD\` and \`git diff ${generationCommit}..HEAD\`, then read the source each changed area depends on.`
-        : 'No generation commit is recorded. Compare every page with the current source.',
-      'Correct every statement the code no longer supports, document new behavior, and add a page under the existing structure when an area has none. Do not delete or rename existing pages; when a page\'s subject is gone, say so on that page.',
+      `Update the OpenWiki documentation of the repository "${name}" in openwiki/ using pinned source revision ${revision}.`,
+      ...(generationCommit ? [
+        `Start with the complete change inventory from \`total-recall git diff --name-status ${range} --\`. If output is truncated, recover the complete inventory in bounded reads before relying on it.`,
+        `Review all changed source and the wiki pages and claims affected by those changes. Inspect small groups of paths with \`total-recall git diff ${range} -- <paths>\`, both sides of renames, and the relevant source. Unrelated untouched pages are outside this review.`,
+        'Apply only .openwikiignore to documentation scope and state any exclusions. Do not drop broad path groups or skip a cited file merely because it is unchanged.',
+      ] : [
+        'No generation commit is recorded. Review every existing wiki page and claim against the pinned source, and check for gaps in coverage.',
+      ]),
+      'Correct unsupported statements in scope, document new behavior, and add a page under the existing structure when an area has none. Do not delete or rename existing pages. When a page\'s subject is gone, say so on that page.',
+      `Before summarizing, verify every changed claim and citation against the pinned source. Use path-scoped diffs and bounded source reads, such as \`total-recall git show ${revision}:<path>\`. Check that each cited path exists, each line reference is accurate, and the cited text supports the claim.`,
+      'Check that affected wiki links resolve and affected pages are reachable from quickstart.md or an index.md.',
     ];
   return [
     ...scope,
@@ -97,7 +105,9 @@ export function buildJobPrompt({ name, root, mode, generationCommit = null, head
     '- Do not commit; Metaharness commits your changes.',
     '',
     `Repository: ${root}`,
-    'Finish with a short summary of the pages you created and updated.',
+    mode === 'init'
+      ? 'Finish with a short summary of the pages you created and updated.'
+      : 'Summarize the paths and pages reviewed, the changes made (or why none were needed), and concrete source and link checks. Report any actual incomplete in-scope review and its cause.',
   ].filter((line) => line !== '').join('\n');
 }
 
@@ -111,7 +121,16 @@ export function startJob(project, { mode, runner, timeoutMs = DEFAULT_JOB_TIMEOU
   const prompt = buildJobPrompt({ name: project.name, root: project.root, mode: jobMode, generationCommit: before.generationCommit, head: before.head, ignores: effectiveIgnores(project.root) });
   const request = { agent: runner.agent, model: runner.model, cwd: project.root, prompt, permissions: { read: true, write: true },
     timeoutMs, questionTimeoutMs: 60_000, name: `openwiki ${jobMode} ${project.name}`,
-    ...(jobMode === 'update' ? { maxTokens: UPDATE_JOB_MAX_TOKENS } : {}) };
+    ...(jobMode === 'update' ? {
+      maxTokens: UPDATE_JOB_MAX_TOKENS,
+      goal: [
+        before.generationCommit
+          ? `Inventory the complete range ${before.generationCommit}..${before.head}. Review all changed source within the OpenWiki ignore scope and the wiki pages and claims affected by those changes. Unrelated untouched pages are outside scope.`
+          : `Review every existing wiki page and claim against pinned source ${before.head} and check for gaps in coverage.`,
+        'Verify changed claims and exact citations against pinned source. Check affected wiki links and report concrete evidence and any actual incomplete in-scope reviews.',
+        'Limit validation to the source-only wiki job. Ingestion, live browsing, commits, push and rollout are outside scope.',
+      ].join(' '),
+    } : {}) };
   const startedAt = new Date(clock()).toISOString();
   const launched = run(['meta-harness', 'dispatch', '--stdin', '--background', '--json'], { input: JSON.stringify(request) });
   const body = parseJson(launched.stdout);

@@ -196,3 +196,16 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 - [x] `breakerHeadroom` limits new jobs: none while the breaker is open, otherwise the hour's remaining budget at 3M per job; a budget deferral is not a failed run
 - [x] `npm test` 101/101; gate exit 0; 0.5.1 carries Codex's 3M update-job cap
 - [x] Installed on the Mini; the live run collected the refused tr-plugin-auth and tr-plugin-code-quality jobs as not started (both due again, not held) and started chronosphere and documenso within budget (breaker 4.5M of 15M). documenso is a fork of documenso/documenso: its job was cancelled and the repository excluded. Pushed (e6b8043); OpenWiki 0.5.1 on the cloud node and the MacBook; Metaharness 0.5.22 installed on the MacBook from the Mini peer (the GitHub install had timed out twice)
+
+## REFRESH-REVIEW-01 — Bound refresh review to source evidence
+
+- [/] Repair update prompts and the dispatch goal. Align the OpenWiki skill.
+- [ ] Verify recorded-range, missing-marker and init behavior in the jobs fixtures, including the 3M update cap.
+- [ ] Parent release gate: independently verify the repaired refresh end to end on the selected node.
+
+## Action Log
+
+| Timestamp (UTC) | Agent | Action | Result | Evidence |
+| --- | --- | --- | --- | --- |
+| 2026-12-02T09:27:53Z | Codex | Verify isolated base and record REFRESH-REVIEW-01 in all five project documents | Read-only receipt status confirms `mx5x3ewk-4167473d` failed the goal check and included unrelated pages in the requested review. Record bounded incremental review and comprehensive review when the generation commit is absent. | `d1fe7f2`; `total-recall meta-harness watch mx5x3ewk-4167473d --tail 8 --json`; audit and Git diff reference |
+| 2026-12-02T09:27:53Z | Codex | Record the operator’s read-only comparison on the exact receipt ranges | Name-status versus full diff, in lines and bytes: gro-crm 39 / 1,326 versus 74,422 / 2,596,334; chronosphere 262 / 15,360 versus 71,374 / 2,907,565; festech.live 259 / 15,293 versus 92,262 / 5,606,453. | REFRESH-REVIEW-01 audit table and Automations record `plugin-tasks:5c49b6f3515142ff0b12` |

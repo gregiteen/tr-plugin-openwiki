@@ -101,3 +101,7 @@ Use the existing Automations selected-node contract, keyed by task command in th
 
 ## REFRESH-BREAKER-01
 `jobs.mjs` `breakerHeadroom()` parses the breaker block (`tripped`, `metrics.tokens1h`, `limits.maxHourlyTokenBurn`) and returns `{tripped, reasons, slots}`; an unreadable answer returns null and dispatch's own admission decides. `collectJob` maps `launchPrevented` results to `not-started` (attempt action `not-started`, started record `notStarted: true`); `lastAttemptStart` ignores both. `refreshCommand` lets a not-started project fall through to selection and limits new jobs by `min(concurrency − running, breaker slots)`.
+
+## REFRESH-REVIEW-01
+
+`startJob` already reads the generation marker and pins the source revision in the job receipt. The update prompt uses those two revisions for a complete Git name-status inventory and path-scoped diffs. Read cited evidence at the pinned revision. The update dispatch supplies a separate, source-only `goal` in the Metaharness stdin request. The goal checks affected pages and claims for a recorded range and all existing pages and claims when the generation commit is absent. Metaharness owns the job commit and OpenWiki owns collection. Preserve init, scheduling, budgets, retry, profile and acceptance behavior.

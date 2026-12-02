@@ -110,3 +110,9 @@ Add the watch placement flag and manifest contract. Select the Mac mini, exercis
 
 ## REFRESH-BREAKER-01
 1. Not-started collection and `lastAttemptStart`. 2. Breaker headroom before dispatch. 3. Tests. 4. Commit with the 3M update-job cap; gate; install; collect the four refused jobs; push; propagate.
+
+## REFRESH-REVIEW-01
+
+1. Update `src/jobs.mjs` to use the pinned range and small diffs. Require claim, citation and link checks and a summary that reports incomplete review. Supply an update-only goal with the same review boundary.
+2. Align the OpenWiki skill. Extend `test/jobs.test.mjs` to exercise both review scopes, actual dispatch stdin via a fixture runner, generation-to-source pinning, unchanged init behavior and the 3M cap.
+3. Run focused jobs fixtures on the Mac mini and record evidence in the tracker. The parent owns the release gates and live validation.
