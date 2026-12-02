@@ -85,11 +85,20 @@ test('a missing profile and a profile with no usable target are explicit failure
 
 test('the prompt carries the mode, the commit range and the page rules', () => {
   const update = buildJobPrompt({ name: 'fixture', root: '/r', mode: 'update', generationCommit: 'abc1234', head: 'def5678', ignores: ['package-lock.json'] });
-  assert.match(update, /git diff abc1234\.\.HEAD/);
+  assert.match(update, /git diff --name-status abc1234\.\.def5678 --/);
+  assert.match(update, /git diff abc1234\.\.def5678 -- <paths>/);
+  assert.match(update, /If output is truncated, recover the complete inventory/);
+  assert.match(update, /Unrelated untouched pages are outside this review/);
+  assert.match(update, /skip a cited file merely because it is unchanged/);
+  assert.match(update, /verify every changed claim and citation against the pinned source/);
+  assert.match(update, /Check that affected wiki links resolve/);
   assert.match(update, /Do not delete or rename existing pages/);
   assert.match(update, /Write only under openwiki\//);
   assert.match(update, /`title` and `description`/);
   assert.match(update, /package-lock\.json/);
+  const legacy = buildJobPrompt({ name: 'fixture', root: '/r', mode: 'update', head: 'def5678' });
+  assert.match(legacy, /Review every existing wiki page and claim against the pinned source/);
+  assert.doesNotMatch(legacy, /diff --name-status/);
   const init = buildJobPrompt({ name: 'fixture', root: '/r', mode: 'init' });
   assert.match(init, /Create the OpenWiki documentation/);
   assert.match(init, /openwiki\/quickstart\.md/);
@@ -97,6 +106,12 @@ test('the prompt carries the mode, the commit range and the page rules', () => {
 
 test('starting a job dispatches a background write job and records it', t => {
   const p = repo(t);
+  const generationCommit = p.head;
+  fs.writeFileSync(path.join(p.root, 'openwiki', '.generation.json'), JSON.stringify({ commit: generationCommit, completedAt: '2026-11-28T01:20:00Z' }));
+  fs.writeFileSync(path.join(p.root, 'app.mjs'), 'export const a = 2;\n');
+  sh(p.root, 'add', 'app.mjs');
+  sh(p.root, 'commit', '-q', '-m', 'change source');
+  const sourceCommit = sh(p.root, 'rev-parse', 'HEAD');
   let request = null, argv = null;
   const run = (args, options) => { argv = args; request = JSON.parse(options.input); return { status: 0, stdout: JSON.stringify({ ok: true, background: true, job: 'job-9', log: '/tmp/job-9.log' }) }; };
   const result = startJob(p, { runner: { agent: 'codex', model: 'fixture-model' }, timeoutMs: 1800000, run, git, clock: () => Date.parse('2026-11-29T01:20:00Z') });
@@ -109,9 +124,33 @@ test('starting a job dispatches a background write job and records it', t => {
   assert.equal(request.maxTokens, 3_000_000);
   assert.deepEqual(request.permissions, { read: true, write: true });
   assert.match(request.prompt, /Update the OpenWiki documentation/);
-  assert.deepEqual(readMarker(p, '.refresh-started.json'), { startedAt: '2026-11-29T01:20:00.000Z', sourceCommit: p.head, mode: 'update', job: 'job-9', log: '/tmp/job-9.log', agent: 'codex', model: 'fixture-model' });
+  assert.ok(request.prompt.includes(`total-recall git diff --name-status ${generationCommit}..${sourceCommit} --`));
+  assert.ok(request.goal.includes(`Inventory the complete range ${generationCommit}..${sourceCommit}`));
+  assert.match(request.goal, /Correct unsupported claims/);
+  assert.match(request.goal, /Verify changed claims and exact citations against pinned source/);
+  assert.match(request.goal, /Ingestion, live browsing, commits, push and rollout are outside scope/);
+  assert.deepEqual(readMarker(p, '.refresh-started.json'), { startedAt: '2026-11-29T01:20:00.000Z', sourceCommit, mode: 'update', job: 'job-9', log: '/tmp/job-9.log', agent: 'codex', model: 'fixture-model' });
   assert.ok(fs.readFileSync(path.join(p.root, '.openwikiignore'), 'utf8').includes('package-lock.json'), 'the ignore block is written before the job starts');
   assert.equal(isDue(p, { git, force: true }).running, true);
+});
+
+test('a legacy update reviews the whole wiki and init keeps its original dispatch contract', t => {
+  const runner = { agent: 'codex', model: 'fixture-model' };
+  const requests = [];
+  const run = (_args, options) => {
+    requests.push(JSON.parse(options.input));
+    return { status: 0, stdout: JSON.stringify({ ok: true, job: 'fixture-job' }) };
+  };
+  const legacy = repo(t);
+  assert.equal(startJob(legacy, { runner, git, run }).action, 'dispatched');
+  assert.ok(requests[0].goal.includes(`Review every existing wiki page and claim against pinned source ${legacy.head}`));
+  assert.equal(requests[0].maxTokens, 3_000_000);
+
+  const init = repo(t, { wiki: false });
+  assert.equal(startJob(init, { runner, git, run }).action, 'dispatched');
+  assert.match(requests[1].prompt, /Create the OpenWiki documentation/);
+  assert.equal(requests[1].goal, undefined);
+  assert.equal(requests[1].maxTokens, undefined);
 });
 
 test('a refused dispatch records nothing and reports the cause', t => {

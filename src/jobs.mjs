@@ -127,7 +127,7 @@ export function startJob(project, { mode, runner, timeoutMs = DEFAULT_JOB_TIMEOU
         before.generationCommit
           ? `Inventory the complete range ${before.generationCommit}..${before.head}. Review all changed source within the OpenWiki ignore scope and the wiki pages and claims affected by those changes. Unrelated untouched pages are outside scope.`
           : `Review every existing wiki page and claim against pinned source ${before.head} and check for gaps in coverage.`,
-        'Verify changed claims and exact citations against pinned source. Check affected wiki links and report concrete evidence and any actual incomplete in-scope reviews.',
+        'Correct unsupported claims and document relevant changes in openwiki/. Verify changed claims and exact citations against pinned source. Check affected wiki links and report concrete evidence and any incomplete in-scope work.',
         'Limit validation to the source-only wiki job. Ingestion, live browsing, commits, push and rollout are outside scope.',
       ].join(' '),
     } : {}) };
