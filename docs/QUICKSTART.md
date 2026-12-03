@@ -6,7 +6,7 @@ Discover, inspect and bootstrap source-linked Markdown hubs. The installed plugi
 
 ## Prerequisites and limits
 
-Local bootstrap needs an existing writable destination for real writes. It works without credentials, a server or a provider. Wiki generation runs as a Metaharness job and needs the ai-models profile `openwiki/wiki` and a signed-in Codex or Claude; mesh search needs reachable peers.
+Local bootstrap needs an existing writable destination for real writes. It works without credentials, a server or a provider. Wiki generation runs as a Metaharness job, which chooses a signed-in harness; mesh search needs reachable peers.
 
 ## First workflow
 

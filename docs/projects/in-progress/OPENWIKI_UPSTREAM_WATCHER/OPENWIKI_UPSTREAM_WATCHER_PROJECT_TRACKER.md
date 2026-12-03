@@ -199,3 +199,10 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 
 - `2026-12-03T07:32:38Z` | Codex, Mac mini | REFRESH-JOBS-01 skill review for the owner's December 3 decision. Traced `refreshCommand`, `autoRefreshCommand` and `generateWiki` to `startJob`, reviewed `resolveRunner`, `collectJob` and `loadOpenWikiConfig`, and confirmed that the shipped skill has no bundled references. The checkout already routes wiki model work through Metaharness. Rewrite the existing skill text, align release metadata at 0.5.2, and run `npm test` in this checkout for the harness handoff.
 - `2026-12-03T07:34:05Z` | Codex, Mac mini | Rewrote the shipped skill in place and verified version 0.5.2 in the skill, plugin manifest, npm manifest and both root lockfile entries. `npm test` passed 101/101 with exit 0. Checkout CLI `status --json` reported background Metaharness jobs and the `openwiki/wiki` profile, and `refresh --help` showed the current flags. The change is ready for the harness to commit.
+
+## REFRESH-UNPINNED-01 — 2026-12-03
+
+- [x] Wiki jobs go to `meta-harness route` with no harness or model; collection reads the route result (attempts, harness, observed model) and deletes the pushed job branch after accepting
+- [x] Runner removed from refresh, generate, schedule, status and config; tests 99/99
+- [x] `openwiki/wiki` ai-models profile deleted (2026-12-03)
+- [x] Gate exit 0; 0.5.3

@@ -110,3 +110,6 @@ Add the watch placement flag and manifest contract. Select the Mac mini, exercis
 
 ## REFRESH-BREAKER-01
 1. Not-started collection and `lastAttemptStart`. 2. Breaker headroom before dispatch. 3. Tests. 4. Commit with the 3M update-job cap; gate; install; collect the four refused jobs; push; propagate.
+
+## REFRESH-UNPINNED-01
+1. Route without harness or model in `startJob`; collection reads the route result. 2. Remove the runner from refresh, generate and schedule. 3. Tests. 4. Delete the `openwiki/wiki` profile. 5. Gate, install, push, propagate.

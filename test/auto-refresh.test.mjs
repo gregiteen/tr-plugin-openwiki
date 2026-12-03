@@ -143,9 +143,9 @@ test('apply collects finished jobs before selecting due work, and a collected pr
       read: () => projects,
       collect: p => (p === projects[0] ? { ...p, action: 'refreshed', job: 'done-1' } : p === projects[1] ? { ...p, action: 'running', job: 'run-1' } : null),
       dueFor: () => ({ due: true, mode: 'update' }), resolve: () => runner, budget: () => null,
-      start: (p, options) => { started.push([p.name, options.mode, options.runner, options.timeoutMs]); return { ...p, action: 'dispatched', job: 'new-1', agent: runner.agent, model: runner.model }; },
+      start: (p, options) => { started.push([p.name, options.mode, options.timeoutMs, Object.keys(options).sort()]); return { ...p, action: 'dispatched', job: 'new-1' }; },
     });
-    assert.deepEqual(started, [[projects[2].name, 'update', runner, 1800000]]);
+    assert.deepEqual(started, [[projects[2].name, 'update', 1800000, ['mode', 'timeoutMs']]], 'the run names no harness or model: Metaharness chooses');
     assert.equal(result.ok, true);
     assert.deepEqual([result.counts.refreshed, result.counts.running, result.counts.dispatched], [1, 1, 1]);
   });
@@ -191,24 +191,6 @@ test('a failed start and a failed collection fail the run, and the rest still pr
     assert.equal(result.counts.failed, 2);
     assert.match(result.reports[0].reason, /could not collect the wiki job: fixture collection error/);
     assert.match(result.reports[1].reason, /fixture dispatch error/);
-    assert.equal(process.exitCode, 1);
-  });
-});
-
-test('no usable model fails the run, names the cause last, and starts nothing', async t => {
-  const projects = [fixture(t)];
-  const errors = [];
-  const error = console.error;
-  console.error = (...args) => errors.push(args.join(' '));
-  t.after(() => { console.error = error; });
-  await capture(async () => {
-    const result = await refreshCommand(['--apply'], {
-      read: () => projects, collect: () => null, dueFor: () => ({ due: true }),
-      budget: () => null, resolve: () => { throw new Error('No ai-models profile openwiki/wiki. Set one: fixture'); }, start: () => assert.fail('must not start'),
-    });
-    assert.equal(result.ok, false);
-    assert.equal(result.counts.deferred, 1);
-    assert.match(errors.at(-1), /OpenWiki refresh failed: No ai-models profile openwiki\/wiki/);
     assert.equal(process.exitCode, 1);
   });
 });
@@ -429,7 +411,7 @@ test('ignorePathspecs anchors root patterns and globs bare names', () => {
 });
 
 
-test('schedule selects, reports and clears the node that runs the nightly refresh, with its job model', async () => {
+test('schedule selects, reports and clears the node that runs the nightly refresh, and names no harness or model', async () => {
   let record = { task_nodes: { other: 'cloud' } };
   const core = {
     getPlugin: () => ({ valid: true, manifest: { tasks: [{ command: 'auto-refresh', schedule: '20 1-5 * * *', placement: 'selected-node' }] } }),
@@ -438,17 +420,15 @@ test('schedule selects, reports and clears the node that runs the nightly refres
     getMeshSelf: () => ({ hostname: 'macmini.mesh.example' }),
   };
   await capture(async (output) => {
-    await scheduleCommand(['--node', 'self', '--json'], { core, runner: () => runner });
+    await scheduleCommand(['--node', 'self', '--json'], { core });
     assert.deepEqual(record.task_nodes, { other: 'cloud', 'auto-refresh': 'macmini.mesh.example' });
-    assert.deepEqual(JSON.parse(output.at(-1)), { ok: true, task: 'auto-refresh', schedule: '20 1-5 * * *', placement: 'selected-node', node: 'macmini.mesh.example', agent: 'codex', model: 'fixture-model', ready: true });
-    await scheduleCommand(['--off', '--json'], { core, runner: () => { throw new Error('No ai-models profile'); } });
+    assert.deepEqual(JSON.parse(output.at(-1)), { ok: true, task: 'auto-refresh', schedule: '20 1-5 * * *', placement: 'selected-node', node: 'macmini.mesh.example', ready: true });
+    await scheduleCommand(['--off', '--json'], { core });
     assert.deepEqual(record.task_nodes, { other: 'cloud' });
-    const off = JSON.parse(output.at(-1));
-    assert.equal(off.ready, false);
-    assert.match(off.runnerError, /No ai-models profile/);
-    await scheduleCommand(['--node', '--json'], { core, runner: () => runner });
+    assert.equal(JSON.parse(output.at(-1)).ready, false);
+    await scheduleCommand(['--node', '--json'], { core });
     assert.equal(JSON.parse(output.at(-1)).ok, false);
-    await scheduleCommand(['--task', 'watch', '--json'], { core, runner: () => runner });
+    await scheduleCommand(['--task', 'watch', '--json'], { core });
     assert.equal(JSON.parse(output.at(-1)).ok, false, 'the release watcher was removed');
   });
 });

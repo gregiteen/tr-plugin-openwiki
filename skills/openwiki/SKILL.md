@@ -1,7 +1,7 @@
 ---
 name: openwiki
 description: "Multi-repo knowledge graph and documentation wiki engine for Total Recall."
-version: 0.5.2
+version: 0.5.3
 repo_scoped: false
 ---
 
@@ -21,7 +21,7 @@ Registering a repository with Total Recall gives it a brain. To start generating
 
 ## How wikis are written
 
-OpenWiki uses Metaharness for all model tasks. `generate`, `refresh --apply`, and nightly `auto-refresh` all use `total-recall meta-harness dispatch --stdin --background --json` to start jobs on the harness's included usage. OpenWiki reads the `openwiki/wiki` ai-models profile and takes the first model that passes `ai-models validate` for its harness, checking the primary target before any fallbacks. An `openai` target runs on Codex, and an `anthropic` target runs on Claude.
+OpenWiki uses Metaharness for all model tasks. `generate`, `refresh --apply`, and nightly `auto-refresh` all start jobs with `total-recall meta-harness route "<task>" --execute --background --json`. Metaharness chooses the harness and the model on the included plans; OpenWiki names neither and keeps no ai-models profile. The job's receipt and commit message record what Metaharness chose.
 
 Source code and tests are the authority over a wiki page. A page is written from the repository's real files: a wiki job, and an agent asked to write or correct a page by hand, reads the files the page describes before writing and states only what they show.
 
@@ -33,7 +33,7 @@ Update jobs have a 3 million token limit. Before dispatching updates, refresh ch
 
 OpenWiki accepts a job's changes only under `openwiki/` and requires `title` and `description` front matter on changed Markdown pages. An update must preserve existing pages, and a new wiki needs `openwiki/quickstart.md`. A successful update with no changes marks the wiki current. OpenWiki commits accepted changes and its markers in a dedicated `Refresh OpenWiki pages …` commit. Failed jobs retain their receipts and the last accepted pages. Rejected changes remain on the job branch.
 
-Change the model with `total-recall ai-models profile set --app openwiki --use wiki --provider <openai|anthropic> --model <model> --verify`. Set the per-job timeout with `total-recall openwiki config set timeout_ms <ms>`. The default is 30 minutes and the maximum is 90 minutes.
+Set the per-job timeout with `total-recall openwiki config set timeout_ms <ms>`. The default is 30 minutes and the maximum is 90 minutes.
 
 ## Commands
 
@@ -50,7 +50,7 @@ total-recall openwiki ingest  # Ingest markdown documentation into the semantic 
 total-recall openwiki bootstrap  # Create missing OpenWiki documentation pages in explicit brain and project directories
 total-recall openwiki probe  # Run HTTP 200 health verification probe
 total-recall openwiki refresh  # Report stale wikis; --apply collects finished jobs and starts a job per stale wiki (openwiki/ only)
-total-recall openwiki schedule  # Choose the node for the nightly refresh and show the job harness and model
+total-recall openwiki schedule  # Choose the node for the nightly refresh
 total-recall openwiki exclude  # List, add or remove repositories the refresh never touches
 total-recall openwiki config  # Show or set the wiki job timeout
 ```

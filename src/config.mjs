@@ -1,8 +1,8 @@
 /**
  * OpenWiki Configuration Management
  *
- * OpenWiki keeps no model, provider or credential: wiki jobs take their model
- * from the ai-models profile openwiki/wiki and run through Metaharness. This file
+ * OpenWiki keeps no model, provider or credential: wiki jobs run through
+ * Metaharness, which chooses the harness and model. This file
  * holds only the job timeout and the repositories never documented.
  */
 import fs from 'node:fs';

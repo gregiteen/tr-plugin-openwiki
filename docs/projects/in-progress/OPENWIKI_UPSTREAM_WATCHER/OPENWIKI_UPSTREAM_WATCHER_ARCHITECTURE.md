@@ -101,3 +101,6 @@ Use the existing Automations selected-node contract, keyed by task command in th
 
 ## REFRESH-BREAKER-01
 `jobs.mjs` `breakerHeadroom()` parses the breaker block (`tripped`, `metrics.tokens1h`, `limits.maxHourlyTokenBurn`) and returns `{tripped, reasons, slots}`; an unreadable answer returns null and dispatch's own admission decides. `collectJob` maps `launchPrevented` results to `not-started` (attempt action `not-started`, started record `notStarted: true`); `lastAttemptStart` ignores both. `refreshCommand` lets a not-started project fall through to selection and limits new jobs by `min(concurrency − running, breaker slots)`.
+
+## REFRESH-UNPINNED-01
+`resolveRunner`, `PROFILE`, `NO_PROFILE` and `HARNESS_FOR_PROVIDER` are removed. `startJob` runs route as above and records `{startedAt, sourceCommit, mode, job, log}`; `collectJob` reads the route result's `branch`, `commit` and `harness`, and treats a result whose attempts were all launch-prevented as not started. `refresh`, `generate` and `schedule` no longer resolve a runner.

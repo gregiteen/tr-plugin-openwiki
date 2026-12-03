@@ -176,3 +176,7 @@ The same upstream release was announced successfully on the Mac mini. On the clo
 ### A-007 — The nightly refresh stalls behind the Metaharness circuit breaker (2026-11-30)
 
 The 2026-11-30 05:20 run exited 1: Metaharness refused the `ssss` and `total-recall` jobs at launch (`failureKind: circuit-breaker`, 25.2M background tokens in the hour against 15M), and jobs started at 12:21Z for tr-plugin-auth and tr-plugin-code-quality were refused the same way within a second. Each refusal was collected as a failed attempt, so `lastAttemptStart` held the wiki for 6 hours, and the run kept launching while the breaker was open. 38 wikis stayed due. Update jobs can use up to 3M tokens each (UPDATE_JOB_MAX_TOKENS, Codex 2026-11-30, uncommitted).
+
+### A-008 — OpenWiki chooses the harness and model (2026-12-03)
+
+`src/jobs.mjs` `resolveRunner` reads the ai-models profile `openwiki/wiki` (created 2026-11-29: openai gpt-6.2-sol, fallback anthropic claude-sonnet-5-5) and `startJob` sends `meta-harness dispatch` with that agent and model. Greg, 2026-12-03: "everything should go through metaharness, you do not choose models or harnesses, none of the code should either" (rule metaharness-chooses-harness-and-model).

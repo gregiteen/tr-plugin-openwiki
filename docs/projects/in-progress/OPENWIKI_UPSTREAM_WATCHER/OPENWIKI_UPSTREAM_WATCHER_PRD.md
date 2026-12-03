@@ -91,3 +91,6 @@ Schedule release announcements on one operator-selected mesh node. Keep refresh 
 ## REFRESH-BREAKER-01
 - A job Metaharness refused before launch (`launchPrevented`: circuit breaker, quota) is collected as not started: it is not an attempt, holds nothing, and the wiki can start again in the same run.
 - Before starting jobs the run reads `meta-harness alerts check --dry-run --json`. With the breaker tripped it starts nothing and says why; otherwise it starts at most `floor((maxHourlyTokenBurn − tokens1h) / 3M)` jobs within the concurrency limit. A deferral for budget is not a failed run.
+
+## REFRESH-UNPINNED-01
+A wiki job is submitted with `meta-harness route "<prompt>" --execute --background --cwd <repo> --timeout-ms <ms> [--max-tokens 3000000] --json` and names no harness or model; Metaharness chooses. The job record and reports show the harness Metaharness used. OpenWiki keeps no ai-models profile; `openwiki/wiki` is deleted.
