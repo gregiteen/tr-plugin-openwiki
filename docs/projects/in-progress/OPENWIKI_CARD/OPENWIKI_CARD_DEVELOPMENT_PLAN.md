@@ -45,3 +45,10 @@ This plan implements the complete architectural overhaul of `tr-openwiki-card`, 
 4. Validate the package, owner tests, candidate manifest and Home and every SSSS document on the Mini. Verify data pointers against real JSON from local reads, disposable previews or existing owner test fixtures. Run an isolated browser bridge check with actual wiki files and read-only owner commands.
 5. Read the actual build version in status and remove the watcher's stale default. Verify a missing watcher file, an observed version and the distinct UI labels.
 6. Exercise both search interactions under the candidate frame and retain its existing sandbox policy.
+
+## OW-H02 Schedule and exclude block coverage
+
+1. Record the finding, requirements and design in the five documents before source changes.
+2. Author `ui/chunks/nightly-node.md` and `ui/chunks/excluded-repositories.md` by hand, with pointers verified against the real `schedule --json` and `exclude --json` output.
+3. Add `test/chunks.test.mjs` so a future operation without a page block fails the owner suite.
+4. Verify on the Mini: `record.mjs . --home --json` with zero failures, each new block through `total-recall plugin chunks validate`, and `npm test`.

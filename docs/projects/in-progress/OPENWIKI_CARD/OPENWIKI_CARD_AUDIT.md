@@ -119,3 +119,19 @@ The owner baseline is `9d95c0f` on the Mini. Reviewed installed CLI metadata, ca
 The candidate browser reached the atlas and revealed a discrepancy in the version sources. The watcher uses a hardcoded 0.7.2 when its state is missing. The owner build receipt identifies the shipped generator as 0.7.3. The user needs the actual bundled version and the last saved observation as separate fields.
 
 A browser smoke test also reached the searchbox but did not render a result after submission inside the script-only frame. The search control must call the bridge directly.
+
+## OW-H02 Schedule and exclude block coverage
+
+Audited at `2b6fd86` on the Mini, 2026-12-03. `node <plugin skill>/scripts/record.mjs . --home --json` returns 18 passed, 1 failed, 1 warning and exit 1. The failure is `Operation coverage: schedule, exclude`. The manifest declares 15 operations and `ui/chunks/` holds 13 page blocks. Commit `96aadff` (0.4.0) added `exclude` and `f2eec53` added `schedule`; neither commit added a block, so the OW-H01 rule of one page block per owner operation lapsed. No owner test compares the manifest with the blocks, which is why the suite stayed green.
+
+Real output read through the installed CLI:
+
+- `total-recall openwiki schedule --json` returns `ok`, `task`, `schedule`, `placement`, `node`, `agent`, `model` and `ready`, plus `runnerError` when no model resolves (`cli.mjs` `scheduleCommand`).
+- `total-recall openwiki exclude --json` returns `ok`, `changed` and `exclude`, an array of absolute repository paths (`cli.mjs` `excludeCommand`).
+
+The `exclude` array carries local repository paths. They stay out of block metadata; the block binds the scalar `ok` and `changed` fields only.
+
+| ID | Severity | Finding | Evidence | Disposition |
+|---|---|---|---|---|
+| A-005 | P1-high | `schedule` and `exclude` have no SSSS page block | `record.mjs --home` Operation coverage failure | fix in this project |
+| A-006 | P2-medium | No owner test fails when a declared operation lacks a page block | `test/` holds no block coverage test | fix in this project |

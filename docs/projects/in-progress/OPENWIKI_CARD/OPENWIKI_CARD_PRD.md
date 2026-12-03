@@ -50,3 +50,10 @@ The developer or autonomous agent operator needs an interactive console for know
 - Offer a structured ingest receipt for preview and execution while preserving human-readable terminal output.
 - Report the generator version from the shipped build receipt and separately identify the last recorded upstream observation.
 - Trigger workspace search through both the button and Enter key in the script-only host frame.
+
+## OW-H02 Schedule and exclude block coverage
+
+- Publish a page block for `schedule` that explains choosing, reading and stopping the nightly refresh node, bound to the verified `node`, `schedule`, `ready`, `agent` and `model` fields.
+- Publish a page block for `exclude` that explains listing, adding and removing repositories the refresh and `generate` never touch, bound to `ok` and `changed`. Repository paths stay out of block metadata.
+- `record.mjs . --home --json` reports zero failures.
+- The owner suite fails when a declared operation has no page block or a block names an operation the manifest lacks.

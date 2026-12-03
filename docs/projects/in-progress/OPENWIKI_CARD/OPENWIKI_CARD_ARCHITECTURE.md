@@ -88,3 +88,7 @@ Credentials use the shared Auth Settings surface. Token status is based on Auth 
 The status payload uses the packaged build receipt as the bundled-version source and the watcher file for observation metadata. The watcher starts from the bundle version when no recorded state exists.
 
 The search control dispatches the owner read from a click or Enter key. It uses the sandbox's message bridge without native form submission.
+
+## OW-H02 Schedule and exclude block coverage
+
+`ui/chunks/nightly-node.md` documents `schedule` and `ui/chunks/excluded-repositories.md` documents `exclude`. Both are hand-authored instructional page blocks in the style of the existing settings blocks; both operations are writes, so the blocks describe the deliberate terminal command and embed no control. `test/chunks.test.mjs` reads each block's front matter and checks it against `plugin.json`: every declared operation has a page block, and every block operation and data pointer names a declared operation. The host validator (`total-recall plugin chunks validate`) remains the authority for the SSSS document contract.

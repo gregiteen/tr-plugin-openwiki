@@ -82,6 +82,13 @@ Goal: Verify live visual rendering on dark dashboard and obtain release approval
 - [x] Report the bundled version from its build receipt and verify the recorded observation separately.
 - [x] Exercise the search button and keyboard behavior in the script-only frame.
 
+## Schedule and exclude block coverage
+
+- [x] OW-H02 audit. Reproduce the `record.mjs --home` failure and read the real `schedule` and `exclude` output.
+- [x] Author the `nightly-node` and `excluded-repositories` page blocks.
+- [x] Add the owner test that compares declared operations with page blocks.
+- [x] Verify `record.mjs . --home --json`, block validation and the owner suite on the Mini.
+
 ## Action Log
 
 | Timestamp (UTC) | Agent | Action / files or commands | Result | Evidence |
@@ -98,3 +105,5 @@ Goal: Verify live visual rendering on dark dashboard and obtain release approval
 | 2026-11-05T22:30:26Z | Codex | Reconciled capability-first owner requirements | Linked existing card scope to installed capability verification | [Audit](OPENWIKI_CARD_AUDIT.md) |
 | 2026-11-08T09:09:10Z | Codex | OW-H01 inventoried the 15 owner commands and added the native atlas plan in five-file order. | Ready preflight and Codex route. Existing frame integration, credential metadata, ingest JSON and remote dry-run gaps documented. | [Audit](OPENWIKI_CARD_AUDIT.md) |
 | 2026-11-08T09:25:32Z | Codex | OW-H01 completed the native wiki atlas, retired card assets and verified the scoped owner repairs. The exact manifest count is 16. | 66 owner tests pass. Candidate manifest and Home checks passed 24 of 24. SSSS validated all 16 blocks, and 37 scalar pointers matched command receipts or the isolated upstream release fixture. A disposable Chrome frame showed actual index, recorded status, evidence search from button and keyboard, links, empty results, refresh and 360px layout. Home load called only local hubs and status. Package inspection confirmed the native Home, root design and all blocks. | [Development plan](OPENWIKI_CARD_DEVELOPMENT_PLAN.md) |
+| 2026-12-03T13:34Z | Claude (Metaharness dispatch) | OW-H02 audit: ran `record.mjs . --home --json` at `2b6fd86` and read the live `schedule --json` and `exclude --json` output. Recorded A-005 and A-006, requirements, design and plan. | 18 passed, 1 failed (`Operation coverage: schedule, exclude`), 1 warning; exit 1. | [Audit](OPENWIKI_CARD_AUDIT.md#ow-h02-schedule-and-exclude-block-coverage) |
+| 2026-12-03T13:40Z | Claude (Metaharness dispatch) | OW-H02 fix: hand-authored `ui/chunks/nightly-node.md` (`schedule`) and `ui/chunks/excluded-repositories.md` (`exclude`); added `test/chunks.test.mjs`, which fails when a declared operation lacks a page block or a block binds an undeclared operation or absent field. | On the Mini: `record.mjs . --home` 21 passed, 0 failed, exit 0 (`Operation coverage — All declared operations have page blocks`); both new blocks pass host validation. `node --test test/chunks.test.mjs` 3 of 3. `npm test` 104 of 104. The one warning, `contract — validator not found`, predates this work: `record.mjs` runs from the shared skill folder and finds no core loader beside it. Not verified here: rendered Home in a browser and a Decision compose request. | [Plan](OPENWIKI_CARD_DEVELOPMENT_PLAN.md#ow-h02-schedule-and-exclude-block-coverage) |
