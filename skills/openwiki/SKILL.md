@@ -13,15 +13,25 @@ Multi-repo knowledge graph and documentation wiki engine for Total Recall.
 
 Use the `openwiki` Total Recall plugin (`total-recall openwiki`) instead of ad-hoc scripts or raw commands whenever working on openwiki tasks.
 
+## Which repositories get a wiki
+
+OpenWiki documents only repositories the user owns. Never generate a wiki for a third-party clone, a fork of an upstream project, a backup or a test probe. Put each of those on the exclude list with `total-recall openwiki exclude <name|absolute path>`; `generate` and the refresh then refuse it until `exclude <name> --remove`.
+
+Registering a repository with Total Recall gives it a brain. It is not a request for a wiki. A wiki exists only after an explicit `total-recall openwiki generate --repo <name>`. `refresh`, with `--force` too, and the nightly `auto-refresh` update finished wikis; they never create one and never finish an interrupted creation.
+
 ## How wikis are written
 
 Wiki pages are written by background Metaharness jobs (`meta-harness dispatch --background`) on included Claude/Codex usage. The harness and model come from the ai-models profile `openwiki/wiki`; OpenWiki stores no model, provider or credential.
 
+Source code and tests are the authority over a wiki page. A page is written from the repository's real files: a wiki job, and an agent asked to write or correct a page by hand, reads the files the page describes before writing and states only what they show.
+
 - `refresh --apply` (and the nightly `auto-refresh`) first collects finished jobs, then starts one job per stale wiki, two at a time.
+- The nightly `auto-refresh` runs only on the node chosen with `schedule --node <mesh hostname|self>`. With no node chosen it stays idle.
+- A stale wiki is attempted at most once in six hours, counted from the start of its previous attempt. An interrupted or failed attempt waits the same six hours and is never retried on every run. A job that has started and is not yet collected blocks a second job for that wiki.
 - Incremental refresh jobs use a 3 million token limit in Metaharness. Failed and limited jobs retain their receipts and the last accepted pages.
 - Before starting jobs the run reads the Metaharness circuit breaker (`meta-harness alerts check --dry-run`): while it is open nothing starts, and otherwise only as many jobs start as the hour's remaining background token budget covers at 3 million each. A job Metaharness refused before launch is collected as not started; it holds nothing and is selected again.
 - A job's result is accepted only if it changed files under `openwiki/` alone, every changed page has `title` and `description` front matter, and an update deleted no page. Accepted pages and the markers are committed on their own (`Refresh OpenWiki pages …`); other uncommitted work in the checkout is left as it was. A rejected result stays on its `meta-harness/dispatch-*` branch.
-- `generate --repo <name>` starts a job that creates a wiki; the next `refresh --repo <name> --apply` collects it.
+- `generate --repo <name>` starts the job that creates a wiki, for a repository that qualifies above; the next `refresh --repo <name> --apply` collects it.
 - Change the model with `total-recall ai-models profile set --app openwiki --use wiki --provider <openai|anthropic> --model <model> --verify`. Change how long one job may run with `total-recall openwiki config set timeout_ms <ms>` (up to 5400000).
 
 ## Commands
