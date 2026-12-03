@@ -116,3 +116,4 @@ Add the watch placement flag and manifest contract. Select the Mac mini, exercis
 1. Update `src/jobs.mjs` to use the pinned range and small diffs. Require claim, citation and link checks and a summary that reports incomplete review. Supply an update-only goal with the same review boundary.
 2. Align the OpenWiki skill. Extend `test/jobs.test.mjs` to exercise both review scopes, actual dispatch stdin via a fixture runner, generation-to-source pinning, unchanged init behavior and the 3M cap.
 3. Run focused jobs fixtures on the Mac mini and record evidence in the tracker. The parent owns the release gates and live validation.
+4. Integrate the existing repair with current `main` in the isolated Mac mini owner checkout. Preserve the 0.5.2 skill and record the recurrence. Run both configured Code Quality gates on the exact clean release candidate. Verify the next completed scheduled update after authorized promotion.
