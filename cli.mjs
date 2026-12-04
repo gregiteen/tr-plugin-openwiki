@@ -696,8 +696,8 @@ export async function run(argv = process.argv) {
     auto-refresh [--repo <name>] [--force] [--json]
                               Automated daemon trigger to regenerate stale pages across repositories
     config [show|get <key>|set <key> <value>|reset] [--json]
-                              Configure the wiki job timeout (the model is the ai-models
-                              profile openwiki/wiki)
+                              Show or set the wiki job timeout; Metaharness chooses
+                              the harness and model
     schedule [--node <node>|--off] [--json]
                               Choose the node that runs the nightly refresh
 `);

@@ -180,3 +180,7 @@ The 2026-11-30 05:20 run exited 1: Metaharness refused the `ssss` and `total-rec
 ### A-008 — OpenWiki chooses the harness and model (2026-12-03)
 
 `src/jobs.mjs` `resolveRunner` reads the ai-models profile `openwiki/wiki` (created 2026-11-29: openai gpt-6.2-sol, fallback anthropic claude-sonnet-5-5) and `startJob` sends `meta-harness dispatch` with that agent and model. Greg, 2026-12-03: "everything should go through metaharness, you do not choose models or harnesses, none of the code should either" (rule metaharness-chooses-harness-and-model).
+
+### A-009 — Shipped text still says OpenWiki has a model setting (2026-12-04)
+
+After 0.5.3 removed the runner and the `openwiki/wiki` profile, four places still told readers otherwise: the unknown-key error in `src/config.mjs` ("The model is the ai-models profile openwiki/wiki"), the `config` help in `cli.mjs` and its `plugin.json` description, the `schedule` description ("and the harness and model its jobs use"), and `reuse.commands` (`meta-harness dispatch`, `ai-models profile`, `ai-models validate`). The Total Recall command index served the stale `config` wording in every preflight. Three Metaharness orchestrations of this fix (`mx8f2zsq-02b71309`, `mx8fbl5h-ffb3c72b`, `mx8fzaid-db516fbb`) failed without edits (a Metaharness transport cap, fixed in tr-plugin-meta-harness `a00f3ac`, then a Codex account-read timeout); Greg approved a direct fix.

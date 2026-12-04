@@ -206,3 +206,10 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 - [x] Runner removed from refresh, generate, schedule, status and config; tests 99/99
 - [x] `openwiki/wiki` ai-models profile deleted (2026-12-03)
 - [x] Gate exit 0; 0.5.3
+
+## A-009 — No model setting in shipped text (0.5.4)
+
+- [x] `config` error, `config` help and description, `schedule` description and `reuse.commands` say Metaharness chooses the harness and model; `reuse` names `meta-harness route` and `meta-harness alerts`
+- [x] `test/no-model-setting.test.mjs` fails if any shipped file (src, cli, manifest, README, quickstart, skill, UI chunks, capability) mentions ai-models, `openwiki/wiki` or `config set model`
+- [x] 0.5.4 in plugin.json, package.json, package-lock.json and the skill
+- 2026-12-04T04:25Z — Claude (Opus 5.5), Mac mini. Direct fix on Greg's approval after three failed orchestrations; full suite on the Mac mini, then push and node installs.

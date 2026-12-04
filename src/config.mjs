@@ -77,7 +77,7 @@ export function saveOpenWikiConfig(config, options = {}) {
 /** Update a single configuration key. */
 export function setOpenWikiConfigValue(key, value, options = {}) {
   if (!ALLOWED_CONFIG_KEYS.includes(key)) {
-    throw new Error(`Unknown configuration key: ${key}. Allowed: ${ALLOWED_CONFIG_KEYS.join(', ')}. The model is the ai-models profile openwiki/wiki.`);
+    throw new Error(`Unknown configuration key: ${key}. Allowed: ${ALLOWED_CONFIG_KEYS.join(', ')}. Metaharness chooses the harness and model for wiki jobs.`);
   }
   const num = Number(value);
   if (!validTimeout(num)) throw new Error(`timeout_ms must be an integer from ${TIMEOUT_MIN_MS} to ${TIMEOUT_MAX_MS}`);

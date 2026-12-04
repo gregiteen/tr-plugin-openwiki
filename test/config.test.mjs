@@ -50,7 +50,7 @@ test('timeout_ms is the only settable key and stays within the Metaharness backg
   assert.equal(setOpenWikiConfigValue('timeout_ms', 3600000, { configPath }).timeout_ms, 3600000);
   assert.throws(() => setOpenWikiConfigValue('timeout_ms', 5400001, { configPath }), /timeout_ms must be an integer/);
   assert.throws(() => setOpenWikiConfigValue('timeout_ms', 'soon', { configPath }), /timeout_ms must be an integer/);
-  assert.throws(() => setOpenWikiConfigValue('model', 'any', { configPath }), /ai-models profile openwiki\/wiki/);
+  assert.throws(() => setOpenWikiConfigValue('model', 'any', { configPath }), /Unknown configuration key: model\. Allowed: timeout_ms\. Metaharness chooses the harness and model/);
 });
 
 test('reset restores defaults and keeps the exclude list', (t) => {
