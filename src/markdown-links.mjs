@@ -67,7 +67,11 @@ export function indexHubsForResolution(hubs) {
     for (const k of keys) {
       const repoKey = `${hub.repoName}:${k}`;
       if (!byRepoKey.has(repoKey)) byRepoKey.set(repoKey, hub);
-      if (!byGlobalKey.has(k)) byGlobalKey.set(k, hub);
+      if (!byGlobalKey.has(k)) {
+        byGlobalKey.set(k, hub);
+      } else if (byGlobalKey.get(k)?.path !== hub.path) {
+        byGlobalKey.set(k, null);
+      }
     }
   }
 
@@ -105,6 +109,7 @@ export function resolveLinkTarget(sourceHub, rawTarget, index, { isWikilink = fa
 
   for (const key of candidates) {
     const globalMatch = index.byGlobalKey.get(key);
+    if (globalMatch === null) break;
     if (globalMatch) return { hub: globalMatch, existsOnDisk: true };
   }
 

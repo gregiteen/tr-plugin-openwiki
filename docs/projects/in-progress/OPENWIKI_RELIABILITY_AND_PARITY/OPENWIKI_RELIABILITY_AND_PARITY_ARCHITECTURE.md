@@ -14,4 +14,12 @@
 - **Native UI (`ui/panel.js`)**:
   - Uses existing `this.host.run('lint', ...)` operation and existing SSSS design tokens (`--color-*`, `--typography-*`, `--spacing-*`) without adding external dependencies.
 
-Give each update job at most 3 million tokens through the existing Metaharness `maxTokens` request. Two default concurrent updates then account for at most 6 million measured tokens before interruption. Explicit initial wiki generation keeps its existing behavior.
+Set a 3 million token interruption threshold on each update through the Metaharness `maxTokens` request. Two concurrent updates require 6 million tokens of admission headroom. Explicit initial wiki generation keeps its existing behavior.
+
+The shared link index records when a global key matches more than one distinct hub. After exact and same-repository resolution, an ambiguous global key leaves the link unresolved for both lint and graph. The refresh verification distinguishes the Metaharness terminal result, the OpenWiki collection receipt, the active page bytes, and the generation marker.
+
+Metaharness checks the request cap against observed usage events. Cancellation may follow an event that already exceeds 3 million tokens, as the bounded Total Recall receipt demonstrates.
+
+OpenWiki acceptance owns publication of wiki candidates. The Metaharness integration must keep job writes isolated from live pages, hand the candidate back for validation, and let OpenWiki advance the acceptance marker after publication succeeds. The current routed closeout order fails this requirement.
+
+The Mesh forwarding test fixture returns status, executes the received command, and records the forwarded arguments directly from a shell. The test uses NUL delimiters to preserve each argument exactly.

@@ -88,45 +88,52 @@ test('radical-utility: buildKnowledgeGraph extracts nodes, edges, and valid Merm
 test('Mesh forwarding preserves literal arguments, limits, and generation preview', t => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'openwiki-mesh-arguments-'));
   t.after(() => fs.rmSync(directory, { recursive: true, force: true }));
-  const transport = `#!${process.execPath}
-const { spawnSync } = require('node:child_process');
-const args = process.argv.slice(2);
-if (args[0] === 'openwiki') console.log(JSON.stringify({ ok: true, args }));
-else if (args[1] === 'status') console.log(JSON.stringify({ nodes: [] }));
-else if (args[1] === 'exec') {
-  const shell = spawnSync('/bin/sh', ['-c', args[3]], { encoding: 'utf8' });
-  process.stdout.write(shell.stdout);
-  process.exitCode = shell.status ?? 1;
-} else process.exitCode = 1;
+  const argumentsFile = path.join(directory, 'forwarded-arguments');
+  const transport = `#!/bin/sh
+case "$1:$2" in
+  openwiki:*)
+    printf '%s\\0' "$@" >> "$OPENWIKI_TEST_ARGUMENTS"
+    printf '%s\\n' '{"ok":true}'
+    ;;
+  mesh:status) printf '%s\\n' '{"nodes":[]}' ;;
+  mesh:exec) exec /bin/sh -c "$4" ;;
+  *) exit 1 ;;
+esac
 `;
   fs.writeFileSync(path.join(directory, 'total-recall'), transport, { mode: 0o700 });
 
   const search = new URL('../src/search.mjs', import.meta.url).href;
   const graph = new URL('../src/graph.mjs', import.meta.url).href;
   const generate = new URL('../src/generate.mjs', import.meta.url).href;
+  const lint = new URL('../src/lint.mjs', import.meta.url).href;
   const literal = "a 'quoted' phrase " + '$' + '(printf expanded)';
   const result = spawnSync(process.execPath, ['--input-type=module', '-e', `
     import { searchWikiHubs } from ${JSON.stringify(search)};
     import { buildKnowledgeGraph } from ${JSON.stringify(graph)};
     import { generateWiki } from ${JSON.stringify(generate)};
+    import { lintWikiHubs } from ${JSON.stringify(lint)};
     const literal = process.argv[1];
     const peer = { node: 'test-peer' };
     console.log(JSON.stringify(await Promise.all([
       searchWikiHubs(literal, { ...peer, limit: 3 }),
       buildKnowledgeGraph({ ...peer, format: literal }),
       generateWiki({ ...peer, repo: literal, dryRun: true }),
+      lintWikiHubs({ ...peer, allVaults: true }),
     ])));
   `, literal], {
     encoding: 'utf8',
-    env: { ...process.env, PATH: directory + path.delimiter + process.env.PATH },
+    env: { ...process.env, OPENWIKI_TEST_ARGUMENTS: argumentsFile, PATH: directory + path.delimiter + process.env.PATH },
     timeout: 5000,
   });
+  assert.equal(result.error, undefined);
   assert.equal(result.status, 0, result.stderr);
-  assert.deepEqual(JSON.parse(result.stdout).map(receipt => receipt.args), [
+  assert.deepEqual(JSON.parse(result.stdout), Array.from({ length: 4 }, () => ({ ok: true })));
+  assert.deepEqual(fs.readFileSync(argumentsFile, 'utf8').split('\0'), [
     ['openwiki', 'search', literal, '--limit', '3', '--json'],
     ['openwiki', 'graph', '--format', literal, '--json'],
     ['openwiki', 'generate', '--repo=' + literal, '--dry-run', '--json'],
-  ]);
+    ['openwiki', 'lint', '--all-vaults', '--json'],
+  ].flat().concat(''));
 });
 
 

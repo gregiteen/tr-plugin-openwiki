@@ -85,6 +85,21 @@ test('starting a job hands it to Metaharness route, naming no harness or model, 
   assert.equal(isDue(p, { git, force: true }).running, true);
 });
 
+test('explicit initial generation keeps the background timeout without the update token cap', t => {
+  const p = repo(t);
+  let argv;
+  const run = args => {
+    argv = args;
+    return { status: 0, stdout: JSON.stringify({ ok: true, job: 'job-init', log: '/tmp/job-init.log' }) };
+  };
+  const started = startJob(p, { mode: 'init', timeoutMs: 1800000, run, git });
+  assert.equal(started.action, 'dispatched');
+  assert.equal(readMarker(p, '.refresh-started.json').mode, 'init');
+  assert.deepEqual(argv.slice(0, 2), ['meta-harness', 'route']);
+  assert.match(argv[2], /Create the OpenWiki documentation/);
+  assert.deepEqual(argv.slice(3), ['--execute', '--background', '--cwd', p.root, '--timeout-ms', '1800000', '--json']);
+});
+
 test('a refused dispatch records nothing and reports the cause', t => {
   const p = repo(t);
   const run = () => ({ status: 1, stdout: JSON.stringify({ ok: false, error: 'circuit breaker open' }) });

@@ -85,6 +85,38 @@ test('lintWikiHubs, buildKnowledgeGraph, and searchWikiHubs handle nested hubs w
   }
 });
 
+test('lint and graph share unambiguous cross-repository link resolution', async t => {
+  const home = makeTempWorkspace();
+  t.after(() => fs.rmSync(home, { recursive: true, force: true }));
+  t.mock.method(os, 'homedir', () => home);
+  const workspace = path.join(home, 'workspace');
+  const first = path.join(home, 'first');
+  const second = path.join(home, 'second');
+  const config = path.join(home, '.agent', 'skills', 'total-recall', 'config');
+  fs.mkdirSync(config, { recursive: true });
+  fs.writeFileSync(path.join(config, 'project-registry.json'), JSON.stringify([
+    { name: 'first', path: first }, { name: 'second', path: second },
+  ]));
+  for (const root of [workspace, first, second]) {
+    fs.mkdirSync(path.join(root, 'openwiki'), { recursive: true });
+    fs.writeFileSync(path.join(root, 'openwiki', 'overview.md'), '# Overview\n');
+  }
+  for (const root of [first, second]) fs.writeFileSync(path.join(root, 'openwiki', 'guide.md'), '# Guide\n');
+  fs.writeFileSync(path.join(second, 'openwiki', 'reference.md'), '# Reference\n');
+  fs.writeFileSync(path.join(workspace, 'openwiki', 'index.md'), '# Index\n\n[Guide](guide.md) [[Guide]] [[Overview]] [[Reference]]\n');
+
+  const options = { cwd: workspace, allVaults: true };
+  const lint = await lintWikiHubs(options);
+  assert.deepEqual(lint.issues.map(({ type, target }) => ({ type, target })), [
+    { type: 'broken_link', target: 'guide.md' },
+    { type: 'broken_wikilink', target: 'Guide' },
+  ]);
+  const graph = await buildKnowledgeGraph(options);
+  assert.deepEqual(graph.edges.filter(({ from }) => from === 'workspace:index').map(({ to }) => to), [
+    'workspace:overview', 'second:reference',
+  ]);
+});
+
 test('ui/panel.js has valid syntax and exposes link health (lint) operation', () => {
   const panelPath = path.join(PLUGIN_ROOT, 'ui', 'panel.js');
   execFileSync(process.execPath, ['--check', panelPath], { encoding: 'utf8' });

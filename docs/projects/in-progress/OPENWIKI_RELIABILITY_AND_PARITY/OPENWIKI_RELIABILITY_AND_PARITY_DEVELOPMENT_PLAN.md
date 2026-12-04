@@ -15,3 +15,9 @@
    - Add targeted unit tests covering all new behaviors and regressions; run full `npm test` and CLI smoke checks.
 
 Verify the update request includes the token bound. Verify the existing owner collects failures and keeps the last accepted wiki. Monitor the live retry and report collection separately.
+
+Recheck Phase 2 against the current checkout. Preserve exact and same-repository link precedence, reject ambiguous global fallback, and verify the shared lookup through graph and lint. Recheck Phase 4 against the installed owner and configured Mac mini gates. The live preservation and accepted-refresh checks remain subject to the release and operator gates in the [upstream watcher tracker](../OPENWIKI_UPSTREAM_WATCHER/OPENWIKI_UPSTREAM_WATCHER_PROJECT_TRACKER.md).
+
+Before approval for another live proof, resolve the Metaharness candidate handoff with its owner. Exercise the accepted and failed paths on a repository with a Git-ignored wiki, including publish failure and a byte-for-byte readback of the active pages. Keep the `REFRESH-REVIEW-01` release gate in force.
+
+Remove redundant runtimes from the Mesh forwarding fixture, preserve the watchdog and literal shell assertions, and include remote lint in the same test. Rerun the configured full gate.

@@ -17,3 +17,7 @@
 - **REQ-5 (Propagation Credit Guard)**: `propagateUpdates` must stop processing remaining repositories if a provider returns a credit refusal (`402`).
 
 Bound incremental OpenWiki refresh jobs in Metaharness and keep failed outputs on record through the existing owner workflow.
+
+The live preservation check requires the active wiki pages and their acceptance marker to survive failed updates. A later bounded Total Recall update must have its own accepted collection receipt and a current freshness report.
+
+The verification suite checks remote forwarding through the shell boundary, including lint. Its fixture should stay within the existing watchdog on the sanctioned node.
