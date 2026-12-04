@@ -153,6 +153,69 @@ test('an accepted job commits only its pages and the markers, writes the markers
   assert.equal(staleness(p.root, { git }).stale, false);
 });
 
+test('a refused acceptance commit restores wiki bytes and the index and retains the candidate', t => {
+  const p = repo(t);
+  const wiki = path.join(p.root, 'openwiki');
+  const job = jobBranch(p, () => {
+    fs.writeFileSync(path.join(wiki, 'architecture.md'), page('Architecture', 'Candidate.'));
+    fs.writeFileSync(path.join(wiki, 'guide.md'), page('Guide'));
+  });
+  const prior = new Map([
+    ['architecture.md', fs.readFileSync(path.join(wiki, 'architecture.md'))],
+    ['.generation.json', Buffer.from(`{ "commit": "${p.head}", "completedAt": "2026-11-01T00:00:00.000Z" }\n`)],
+    ['.last-update.json', Buffer.from('{ "status": "complete" }\n')],
+    ['.run.json', Buffer.from('{ "phase": "planning" }\n')],
+  ]);
+  for (const [file, contents] of prior) fs.writeFileSync(path.join(wiki, file), contents);
+  fs.writeFileSync(path.join(p.root, 'app.mjs'), 'export const a = 3;\n');
+  sh(p.root, 'add', '--', 'app.mjs', 'openwiki/.generation.json');
+  const beforeIndex = sh(p.root, 'ls-files', '--stage');
+  fs.writeFileSync(path.join(p.root, '.git', 'hooks', 'pre-commit'), '#!/bin/sh\necho fixture rejected acceptance >&2\nexit 1\n', { mode: 0o755 });
+  record(p, t, { result: { ok: true, ...job } });
+
+  const report = collectJob(p, { git });
+
+  assert.equal(report.action, 'failed');
+  assert.match(report.reason, /fixture rejected acceptance/);
+  assert.equal(readMarker(p, '.refresh-attempt.json').action, 'failed');
+  assert.equal(report.generationCommit, p.head);
+  for (const [file, contents] of prior) assert.deepEqual(fs.readFileSync(path.join(wiki, file)), contents, file);
+  assert.equal(fs.existsSync(path.join(wiki, 'guide.md')), false);
+  assert.equal(sh(p.root, 'rev-parse', 'HEAD'), p.head);
+  assert.equal(sh(p.root, 'rev-parse', job.branch), job.commit);
+  assert.equal(sh(p.root, 'ls-files', '--stage'), beforeIndex);
+});
+
+test('a failed acceptance on an ignored wiki preserves its active pages and receipt', t => {
+  const p = repo(t, { wiki: false });
+  const wiki = path.join(p.root, 'openwiki');
+  fs.writeFileSync(path.join(p.root, '.gitignore'), '/openwiki/\n');
+  sh(p.root, 'add', '.gitignore');
+  sh(p.root, 'commit', '-m', 'Ignore generated wiki');
+  p.head = sh(p.root, 'rev-parse', 'HEAD');
+  const job = jobBranch(p, () => {
+    fs.mkdirSync(wiki);
+    fs.writeFileSync(path.join(wiki, 'quickstart.md'), page('Quickstart', 'Candidate.'));
+    sh(p.root, 'add', '-f', 'openwiki/quickstart.md');
+  });
+  fs.mkdirSync(wiki, { recursive: true });
+  const acceptedPage = page('Quickstart', 'Previously accepted.');
+  const acceptedReceipt = `{ "commit": "${p.head}", "completedAt": "2026-11-01T00:00:00.000Z" }\n`;
+  fs.writeFileSync(path.join(wiki, 'quickstart.md'), acceptedPage);
+  fs.writeFileSync(path.join(wiki, '.generation.json'), acceptedReceipt);
+  record(p, t, { result: { ok: true, ...job } });
+
+  const report = collectJob(p, { git });
+
+  assert.equal(report.action, 'failed');
+  assert.match(report.reason, /ignored/);
+  assert.equal(readMarker(p, '.refresh-attempt.json').action, 'failed');
+  assert.equal(fs.readFileSync(path.join(wiki, 'quickstart.md'), 'utf8'), acceptedPage);
+  assert.equal(fs.readFileSync(path.join(wiki, '.generation.json'), 'utf8'), acceptedReceipt);
+  assert.equal(sh(p.root, 'rev-parse', job.branch), job.commit);
+  assert.equal(sh(p.root, 'status', '--porcelain'), '');
+});
+
 for (const [name, edit, reason] of [
   ['a change outside openwiki/', (root) => fs.writeFileSync(path.join(root, 'app.mjs'), 'export const a = 2;\n'), /outside openwiki\/: app\.mjs/],
   ['a deleted page', (root) => fs.rmSync(path.join(root, 'openwiki', 'architecture.md')), /deleted pages: openwiki\/architecture\.md/],

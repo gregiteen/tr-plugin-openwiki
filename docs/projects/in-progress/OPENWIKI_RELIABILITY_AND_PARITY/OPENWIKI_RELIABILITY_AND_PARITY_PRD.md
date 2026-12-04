@@ -21,3 +21,5 @@ Bound incremental OpenWiki refresh jobs in Metaharness and keep failed outputs o
 The live preservation check requires the active wiki pages and their acceptance marker to survive failed updates. A later bounded Total Recall update must have its own accepted collection receipt and a current freshness report.
 
 The verification suite checks remote forwarding through the shell boundary, including lint. Its fixture should stay within the existing watchdog on the sanctioned node.
+
+If the OpenWiki acceptance commit fails, the active pages and last accepted markers must retain their previous bytes. Record the failed collection and retain the job candidate. Preserve unrelated staged changes.

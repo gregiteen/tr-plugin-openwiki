@@ -21,3 +21,7 @@ Recheck Phase 2 against the current checkout. Preserve exact and same-repository
 Before approval for another live proof, resolve the Metaharness candidate handoff with its owner. Exercise the accepted and failed paths on a repository with a Git-ignored wiki, including publish failure and a byte-for-byte readback of the active pages. Keep the `REFRESH-REVIEW-01` release gate in force.
 
 Remove redundant runtimes from the Mesh forwarding fixture, preserve the watchdog and literal shell assertions, and include remote lint in the same test. Rerun the configured full gate.
+
+Reproduce the local publication failure with a disposable Git checkout and a rejecting commit hook. Restore the selected wiki paths and staged entries on failure, retain the candidate, and record the failed collection. Verify that the existing successful collection still commits only its pages and markers. Rerun the full Mac mini gates. Live proof remains subject to the separate Metaharness handoff and release gates.
+
+The Metaharness handoff must retain the no-publication setting in the background request and in quota replay. Verify both paths before wiring OpenWiki to the new CLI option. The ignored-wiki acceptance path also needs an owner-approved way to apply candidates that respects the repository's Git ignore policy.

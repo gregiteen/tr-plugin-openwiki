@@ -23,3 +23,5 @@ Metaharness checks the request cap against observed usage events. Cancellation m
 OpenWiki acceptance owns publication of wiki candidates. The Metaharness integration must keep job writes isolated from live pages, hand the candidate back for validation, and let OpenWiki advance the acceptance marker after publication succeeds. The current routed closeout order fails this requirement.
 
 The Mesh forwarding test fixture returns status, executes the received command, and records the forwarded arguments directly from a shell. The test uses NUL delimiters to preserve each argument exactly.
+
+Before applying a validated candidate, retain the existing bytes and Git index entries for affected wiki paths and owner markers. If the local acceptance commit fails, restore those paths and write a failure receipt. Retire the candidate branch only after the acceptance commit succeeds.

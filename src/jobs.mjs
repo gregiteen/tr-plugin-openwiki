@@ -144,17 +144,13 @@ export function hasFrontMatter(text) {
   return Boolean(match && /^title:\s*\S/m.test(match[1]) && /^description:\s*\S/m.test(match[1]));
 }
 
-function gitOut(git, root, args) {
-  const result = git('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+function gitOut(git, root, args, options = {}) {
+  const result = git('git', ['-C', root, ...args], { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options });
   if (result.error || result.status !== 0) throw new Error(`git ${args[0]} failed: ${String(result.stderr || result.error?.message || '').trim().slice(0, 300)}`);
   return String(result.stdout || '');
 }
 
-/**
- * Check a finished job's commit against the rules, and bring the accepted pages
- * into the working tree. Returns { ok, files } or { ok:false, reason }.
- */
-export function acceptJobCommit(root, { commit, base, mode, git = gitRun }) {
+function inspectJobCommit(root, { commit, base, mode, git }) {
   const changes = gitOut(git, root, ['diff', '--name-status', '--no-renames', `${base}..${commit}`]).split('\n').filter(Boolean)
     .map((line) => { const [status, file] = line.split('\t'); return { status, file }; });
   if (!changes.length) return { ok: false, reason: 'the job changed no file' };
@@ -173,8 +169,44 @@ export function acceptJobCommit(root, { commit, base, mode, git = gitRun }) {
   const files = relevant.map(({ file }) => file);
   const dirty = gitOut(git, root, ['status', '--porcelain', '--', ...files]).split('\n').filter(Boolean);
   if (dirty.length) return { ok: false, keep: true, reason: `the checkout has uncommitted edits to ${dirty.length} of the job's pages; commit them, then refresh again` };
-  gitOut(git, root, ['restore', `--source=${commit}`, '--worktree', '--', ...files]);
   return { ok: true, files };
+}
+
+/** Check a candidate and restore its accepted pages into the working tree. */
+export function acceptJobCommit(root, { commit, base, mode, git = gitRun }) {
+  const result = inspectJobCommit(root, { commit, base, mode, git });
+  if (result.ok) gitOut(git, root, ['restore', `--source=${commit}`, '--worktree', '--', ...result.files]);
+  return result;
+}
+
+function preserveWikiPaths(root, files, git) {
+  const paths = [...new Set([...files, ...MARKER_FILES.map(name => `openwiki/${name}`)])];
+  const readIndex = () => gitOut(git, root, ['ls-files', '--stage', '-z', '--', ...paths]);
+  const oldIndex = readIndex();
+  const oidLength = gitOut(git, root, ['rev-parse', 'HEAD']).trim().length;
+  const removeEntries = paths.map(file => `0 ${'0'.repeat(oidLength)}\t${file}\0`).join('');
+  const missingDirs = new Set();
+  const previous = paths.map(file => {
+    const target = path.join(root, file);
+    const stat = fs.lstatSync(target, { throwIfNoEntry: false });
+    if (stat && !stat.isFile()) throw new Error(`${file} must be a regular file before collection`);
+    for (let dir = path.dirname(target); dir !== root && !fs.existsSync(dir); dir = path.dirname(dir)) missingDirs.add(dir);
+    return { target, stat, contents: stat ? fs.readFileSync(target) : null };
+  });
+  return () => {
+    for (const { target, stat, contents } of previous) {
+      fs.rmSync(target, { force: true });
+      if (stat) {
+        fs.writeFileSync(target, contents, { mode: stat.mode });
+        fs.chmodSync(target, stat.mode);
+      }
+    }
+    for (const dir of [...missingDirs].sort((a, b) => b.length - a.length)) {
+      try { fs.rmdirSync(dir); }
+      catch (error) { if (error.code !== 'ENOENT' && error.code !== 'ENOTEMPTY') throw error; }
+    }
+    if (readIndex() !== oldIndex) gitOut(git, root, ['update-index', '-z', '--index-info'], { input: removeEntries + oldIndex });
+  };
 }
 
 /** Commit the given openwiki/ paths plus the plugin markers, and only those. Returns the new commit, or null when nothing changed. */
@@ -231,7 +263,7 @@ export function collectJob(project, { run = tr, git = gitRun, clock = Date.now, 
     else { action = 'failed'; reason = `job ${record.job} finished without writing a page`; }
   } else {
     let accepted;
-    try { accepted = acceptJobCommit(project.root, { commit: result.commit, base: record.sourceCommit, mode: record.mode, git }); }
+    try { accepted = inspectJobCommit(project.root, { commit: result.commit, base: record.sourceCommit, mode: record.mode, git }); }
     catch (error) { accepted = { ok: false, keep: true, reason: error.message }; }
     if (accepted.ok) {
       action = record.mode === 'init' ? 'initialized' : 'refreshed';
@@ -242,33 +274,41 @@ export function collectJob(project, { run = tr, git = gitRun, clock = Date.now, 
     }
   }
   const attempt = { startedAt: record.startedAt, completedAt, sourceCommit: record.sourceCommit, action, mode: record.mode, job: record.job, log: record.log, harness, model, branch: result.branch || null, commit: result.commit || null, reason, files };
-  writeMarker(project.root, '.refresh-attempt.json', attempt);
-  writeMarker(project.root, '.refresh-started.json', { ...record, collectedAt: completedAt, ...(action === 'not-started' ? { notStarted: true } : {}) });
-  const report = { ...project, action, reason, mode: record.mode, job: record.job, files: files.length };
+  const recordCollection = () => {
+    writeMarker(project.root, '.refresh-attempt.json', attempt);
+    writeMarker(project.root, '.refresh-started.json', { ...record, collectedAt: completedAt, ...(action === 'not-started' ? { notStarted: true } : {}) });
+  };
   if (action === 'initialized' || action === 'refreshed') {
-    writeMarker(project.root, '.last-update.json', { updatedAt: completedAt, command: record.mode, gitHead: record.sourceCommit, harness, model, status: 'complete' });
-    writeMarker(project.root, '.generation.json', { commit: record.sourceCommit, completedAt });
-    fs.rmSync(path.join(project.root, 'openwiki', '.run.json'), { force: true });
-    if (result.branch) {
-      git('git', ['-C', project.root, 'branch', '-D', result.branch], { encoding: 'utf8' });
-      // A routed job may have pushed its branch; its pages are now on the default branch.
-      git('git', ['-C', project.root, 'push', 'origin', '--delete', result.branch], { encoding: 'utf8' });
-    }
-    report.generationCommit = record.sourceCommit;
-    report.generationTime = completedAt;
-    // Commit exactly the job's pages and the markers, so no checkout is left dirty
-    // and nothing else in it is swept into the commit.
+    let restore, commit;
     try {
-      report.commit = commitWiki(project.root, files, `Refresh OpenWiki pages (${record.mode}, ${[harness, model].filter(Boolean).join(' ') || 'Metaharness'}, job ${record.job})`, { git });
+      restore = preserveWikiPaths(project.root, files, git);
+      if (files.length) gitOut(git, project.root, ['restore', `--source=${result.commit}`, '--worktree', '--', ...files]);
+      recordCollection();
+      writeMarker(project.root, '.last-update.json', { updatedAt: completedAt, command: record.mode, gitHead: record.sourceCommit, harness, model, status: 'complete' });
+      writeMarker(project.root, '.generation.json', { commit: record.sourceCommit, completedAt });
+      fs.rmSync(path.join(project.root, 'openwiki', '.run.json'), { force: true });
+      commit = commitWiki(project.root, files, `Refresh OpenWiki pages (${record.mode}, ${[harness, model].filter(Boolean).join(' ') || 'Metaharness'}, job ${record.job})`, { git });
     } catch (error) {
-      report.commitError = error.message;
-      report.reason = `pages accepted but not committed: ${error.message}`;
+      action = 'failed';
+      reason = `could not commit wiki acceptance: ${error.message}`;
+      try { restore?.(); }
+      catch (rollbackError) { reason += `; could not restore prior wiki state: ${rollbackError.message}`; }
+      Object.assign(attempt, { action, reason, files: [] });
+      files = [];
     }
-  } else {
-    // A failed job whose branch holds nothing beyond its base leaves nothing to review.
-    if (result.branch && !result.commit && !result.wip) git('git', ['-C', project.root, 'branch', '-d', result.branch], { encoding: 'utf8' });
-    const prior = readJson(path.join(project.root, 'openwiki', '.generation.json'));
-    if (prior?.commit) { report.generationCommit = prior.commit; report.generationTime = prior.completedAt; }
+    if (action !== 'failed') {
+      if (result.branch) {
+        git('git', ['-C', project.root, 'branch', '-D', result.branch], { encoding: 'utf8' });
+        git('git', ['-C', project.root, 'push', 'origin', '--delete', result.branch], { encoding: 'utf8' });
+      }
+      return { ...project, action, reason, mode: record.mode, job: record.job, files: files.length,
+        generationCommit: record.sourceCommit, generationTime: completedAt, commit };
+    }
   }
-  return report;
+  recordCollection();
+  // A failed job whose branch holds nothing beyond its base leaves nothing to review.
+  if (result.branch && !result.commit && !result.wip) git('git', ['-C', project.root, 'branch', '-d', result.branch], { encoding: 'utf8' });
+  const prior = readJson(path.join(project.root, 'openwiki', '.generation.json'));
+  return { ...project, action, reason, mode: record.mode, job: record.job, files: files.length,
+    ...(prior?.commit ? { generationCommit: prior.commit, generationTime: prior.completedAt } : {}) };
 }
