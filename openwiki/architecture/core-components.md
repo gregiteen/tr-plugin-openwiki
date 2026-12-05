@@ -1,7 +1,7 @@
 ---
 type: architecture
 title: Core Architecture Components
-description: Key components and their interactions in the system architecture.
+description: Key components of the OpenWiki plugin (config, context provider, graph, mesh, refresh driver, Metaharness wiki jobs, bootstrap) and how they interact.
 tags: [architecture, components]
 sources:
   - id: openwiki-source-f7c9f1e2c6d13db13bb22e16
@@ -16,8 +16,8 @@ sources:
     resource: repo://src/mesh-vaults.mjs
   - id: openwiki-source-f4d77d09b7f63148d1a8942e
     resource: repo://src/refresh.mjs
-  - id: openwiki-source-405b77c64382ed9782b86c5a
-    resource: repo://src/upstream-watcher.mjs
+  - id: openwiki-source-jobs
+    resource: repo://src/jobs.mjs
   - id: openwiki-source-7ff8673f93f2994769acda1a
     resource: repo://test/auto-refresh.test.mjs
   - id: openwiki-source-79c7c1b023abcfd6f7f192f1
@@ -34,12 +34,11 @@ This document outlines the core components of the system architecture, detailing
 
 ## Config Management
 
-[src/config.mjs](../../src/config.mjs) owns the persistent generator settings that every other component reads: provider, model, fallback model, `max_tokens`, `timeout_ms`, and the `exclude` list of repository roots that refresh must never touch.
+[src/config.mjs](../../src/config.mjs) owns the persistent settings that every other component reads. OpenWiki keeps no model, provider or credential: Metaharness chooses the harness and model for each wiki job. The file holds only `timeout_ms` (how long one wiki job may run) and `exclude` (repository roots that refresh must never touch).
 
 - **Location resolution.** `resolveConfigPath` prefers an explicit `configPath`, then `OPENWIKI_CONFIG_PATH`, then `~/.agent/skills/total-recall/config/openwiki.json`.
-- **Load is total, never throwing.** `loadOpenWikiConfig` merges the file over `DEFAULT_OPENWIKI_CONFIG` (`provider: 'openrouter'`, no model), coerces out-of-range `max_tokens` (512–131072) and `timeout_ms` (30000–1800000) back to defaults, and returns defaults when the file is missing, unparseable, or not an object. `exclude` is normalized to absolute, de-duplicated, sorted roots, and non-absolute entries are dropped.
-- **No default model is intentional.** The module documents that a fixed default goes stale and prices move; a refresh without a configured model stops before calling a provider.
-- **Writes are validated and atomic.** `saveOpenWikiConfig` clamps numeric ranges, rejects providers outside `openrouter | google | custom`, and writes through a temp file plus `rename`. `setOpenWikiConfigValue` rejects unknown keys and non-integer numerics; `resetOpenWikiConfig` restores defaults while deliberately preserving `exclude` so a reset does not drag clones and backups back into a paid refresh.
+- **Load is total, never throwing.** `loadOpenWikiConfig` returns `timeout_ms` (default 1800000; accepted range `TIMEOUT_MIN_MS` 60000 to `TIMEOUT_MAX_MS` 5400000, otherwise the default) and `exclude`, normalized to absolute, de-duplicated, sorted roots. A missing, unparseable or non-object file gives the defaults. Keys from older versions (provider, model, `max_tokens`) are dropped.
+- **Writes are validated and atomic.** `saveOpenWikiConfig` clamps `timeout_ms` and writes through a temp file plus `rename`. `ALLOWED_CONFIG_KEYS` is only `['timeout_ms']`; `setOpenWikiConfigValue` rejects any other key and any non-integer or out-of-range value. `resetOpenWikiConfig` restores the default timeout but keeps `exclude`, so a reset does not put clones and backups back into the refresh. `setExcludedRoots` replaces the exclusion list and backs `openwiki exclude`.
 
 ## Context Provider
 
@@ -67,24 +66,27 @@ This document outlines the core components of the system architecture, detailing
 - `discoverAllHubs` scans the current workspace's `openwiki/`, and with `allVaults` also each project's `openwiki/` and the global vault's `openwiki-hubs`/`openwiki-articles`; nested scans cap at 256 hubs, 8 directory levels, 512 KiB per file and 4 MiB total.
 - `execOnMeshNode` shells out to `total-recall mesh exec <node> ...` with shell-quoted arguments and a timeout, and refuses to exec into the local host (`self`) — the guard against ssh-ing a machine into itself.
 
-## Refresh and Generation Driver
+## Refresh Driver
 
-[src/refresh.mjs](../../src/refresh.mjs) is the fleet refresh driver: it reads the project registry, decides per project whether a refresh is due, resolves credentials and a generator, and invokes the `openwiki` CLI. It is the module that owns the "pages are a projection, not canonical memory" contract.
+[src/refresh.mjs](../../src/refresh.mjs) decides which registered projects need a new wiki job. It holds no model, provider or credential; pages are written by Metaharness jobs ([Wiki Jobs](#wiki-jobs)). It owns the "pages are a projection, not canonical memory" contract (`describeRetention`).
 
 - **Registry and exclusion.** `readProjects` reads `~/.agent/skills/total-recall/config/project-registry.json`, de-duplicates by resolved root, and marks projects whose root is in the config `exclude` list.
-- **Staleness.** `staleness` compares the git HEAD against the generation receipt (`openwiki/.generation.json`, falling back to the `.last-update.json` marker), counts commits outside `openwiki/` excluding ignored paths, and subtracts commits that only change version strings in `package.json`. It marks a project stale when the marker is absent, the count is unknown, commits remain, or the run state is interrupted. `generationMode` resumes an unfinished `init` as `init` and otherwise returns `update` when pages exist.
-- **Ignores.** `DEFAULT_IGNORES` and `ensureDefaultIgnores` maintain a managed block in `.openwikiignore` for paths Total Recall rewrites on every release; any path the existing wiki cites as evidence is filtered out of that block so OpenWiki never refuses a run over its own citation.
-- **Credential and generator resolution.** `resolveKey` tries `auth secret get` then `secret get` across provider-appropriate key names and reports failure instead of refreshing without a key. `resolveGenerator` prefers the bundled `vendor/openwiki.mjs`, then local `node_modules/.bin`, then `PATH`, then the npx cache, and only then network `npx`.
-- **Invocation and verification.** `buildGeneratorInvocation` refuses to run without a configured model and injects provider-specific env (`GOOGLE_API_KEY`/`GEMINI_API_KEY` or `OPENROUTER_API_KEY`, plus token and timeout settings). Because the marker advances when generation *begins*, `pagesWritten` compares page bytes before and after so success is judged by pages actually rewritten; `CREDIT_REFUSAL` and `redact` handle provider credit refusals and secret scrubbing in receipts.
+- **Staleness.** `staleness` compares git HEAD against the generation receipt (`openwiki/.generation.json`, falling back to the `.last-update.json` timestamp), counts commits outside `openwiki/` and outside the default ignores, and subtracts commits that only change version strings in `package.json` (`versionOnlyCommits`). A project is stale when the marker is absent, the count is unknown, commits remain, or the run is interrupted or still generating. All git calls go through `total-recall git`.
+- **Ignores.** `DEFAULT_IGNORES` (lockfiles, compiled agent instruction files and copied Total Recall/SSSS skills) and `ensureDefaultIgnores` maintain a managed block in `.openwikiignore`; any path the existing wiki cites as `repo://` evidence (`citedPaths`) is left out of that block (`effectiveIgnores`).
+- **Due check.** `isDue` returns not-due for excluded or non-git projects and for a project whose job is not yet collected (`.refresh-started.json` without `collectedAt`). It never makes a project due when `generationMode` is `init` (no finished wiki, or an unfinished creation): reports say `no-wiki` and point to `openwiki generate --repo <name>`, even with `--force`. Otherwise `--force` makes it due; else a stale project is due unless an attempt began within the 6-hour interval (`DEFAULT_LOCK_MS`). A job Metaharness refused before launch is not an attempt (`lastAttemptStart`).
 
-## Upstream Watcher
+## Wiki Jobs
 
-[src/upstream-watcher.mjs](../../src/upstream-watcher.mjs) watches the upstream OpenWiki package and coordinates fleet propagation. It treats observation, announcement, and propagation as three separate outcomes.
+[src/jobs.mjs](../../src/jobs.mjs) runs wiki generation as background Metaharness jobs, because a wiki update outlasts the 10 minutes a scheduled task may run. The scheduled run only starts jobs and, on a later run, collects results.
 
-- **Observation.** `fetchUpstreamRelease` queries the npm registry first and falls back to the GitHub Releases API; `checkUpstreamStatus` compares the result against the recorded version with `compareSemanticVersions`.
-- **Persistent state.** `readUpstreamState`/`saveUpstreamState` keep `currentRecordedVersion`, `latestKnownVersion`, `lastCheckedAt`, `lastPropagatedAt`, and up to 20 `announcements` in `openwiki-upstream.json` (overridable via `TR_PLUGIN_STATE_DIR` or `statePath`), written atomically. The baseline version comes from the bundled `vendor/build.json`.
-- **Announcement.** `announceNewVersion` sends an alert with a stable `eventId` (`openwiki-release-<version>`) and only records the announcement when every channel returns `accepted` or `duplicate`; the docstring is explicit that an accepted receipt is not delivery proof.
-- **Propagation.** `propagateUpdates` filters to non-excluded projects whose `generationMode` is `update`, resolves one credential, refreshes each project, and stops early with a `deferred` reason after a credit refusal. It only advances `currentRecordedVersion` when every eligible project was updated, and returns a propagation receipt. `watchUpstream` ties the three stages together with `checkOnly`, `announce`, and `propagate` switches.
+- **Start.** `startJob` runs `total-recall meta-harness route <prompt> --execute --background --cwd <repo> --timeout-ms <n> --json`, adding `--max-tokens 3000000` (`UPDATE_JOB_MAX_TOKENS`) for updates. It names no harness or model, and records the job in `openwiki/.refresh-started.json` (`startedAt`, `sourceCommit`, `mode`, `job`, `log`). `buildJobPrompt` states the page rules (write only under `openwiki/`, front matter with `title` and `description`, cite sources, no commits) and lists the effective ignores.
+- **State.** `jobState` reads the job log: the last JSON line with a boolean `ok` is the result (`finished`); otherwise a live pid means `running`, else `lost`.
+- **Budget.** `breakerHeadroom` runs `meta-harness alerts check --dry-run --json` and returns how many update jobs fit in the hourly token budget (`maxHourlyTokenBurn` minus `tokens1h`, divided by 3,000,000), or reports an open circuit breaker. `refresh --apply` limits new jobs to that headroom.
+- **Acceptance.** `acceptJobCommit` diffs the job's commit against the recorded source commit and rejects: no changed file, any change outside `openwiki/`, deleted `.md` pages in an update, no changed page, pages without `title` and `description` front matter (`hasFrontMatter`), a new wiki without `openwiki/quickstart.md`, and uncommitted local edits to the job's pages. Accepted files are restored into the working tree (`git restore --source=<commit>`).
+- **Collect.** `collectJob` writes `.refresh-attempt.json` and updates `.refresh-started.json`. Actions are `running`, `not-started` (Metaharness refused at launch; not counted as an attempt, queued entry cancelled), `failed`, `refreshed` (including an update that wrote nothing) and `initialized`. On success it writes `.last-update.json` and `.generation.json`, removes `.run.json`, deletes the job's branch locally and on `origin`, and `commitWiki` commits exactly the job's pages plus the marker files.
+- **Diagnostics.** [src/refresh-diagnostics.mjs](../../src/refresh-diagnostics.mjs) (`refresh --diagnostics [--slot <local-minute>]`) reads `plugin.task_run` events for the `auto-refresh` command and each project's `.refresh-attempt.json`.
+
+The former upstream watcher (`src/upstream-watcher.mjs`), provider-key resolution, the `token` subcommand and the bundled `vendor/openwiki.mjs` generator were removed in 0.5.0; nothing in the current source replaces them.
 
 ## Bootstrap
 
@@ -93,5 +95,4 @@ This document outlines the core components of the system architecture, detailing
 ## Related Pages
 
 - [Mesh Vaults](../integrations/mesh-vaults.md)
-<!-- openwiki: broken internal link [../workflows/document-generation.md] file "../workflows/document-generation.md" does not exist. Fix the href or restore the target, then delete this comment. -->
-- [Document Generation](../workflows/document-generation.md)
+- [Documentation Generation](../workflows/documentation-generation.md)

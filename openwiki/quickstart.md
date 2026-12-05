@@ -29,7 +29,7 @@ total-recall plugin install https://github.com/gregiteen/tr-plugin-openwiki.git
 total-recall openwiki --help
 ```
 
-Manage its credentials with `total-recall auth secret` (or `total-recall openwiki token set <provider> --stdin`) and its skills with `total-recall skill`. Only model-backed generation needs credentials; bootstrap, `hubs`, `graph`, `lint` and `search` are local.
+OpenWiki keeps no model, provider or credential ([src/config.mjs](../src/config.mjs)): wiki generation runs as background Metaharness jobs (`total-recall meta-harness route ... --execute --background`), and Metaharness chooses each job's harness and model ([src/jobs.mjs](../src/jobs.mjs)). The former `token` subcommand and the bundled generator under `vendor/` no longer exist. Bootstrap, `hubs`, `graph`, `lint` and `search` are local.
 
 Offer it to your other Total Recall nodes over the mesh:
 
@@ -63,8 +63,7 @@ total-recall openwiki bootstrap --brain /absolute/path/to/brain \
 - `--dry-run`: reports planned pages without writing.
 - `--json`: emits a machine-readable result with `files_created`, `files_preserved` and `files_planned`.
 
-<!-- openwiki: broken internal link [../workflows/documentation-generation.md] file "../workflows/documentation-generation.md" does not exist. Fix the href or restore the target, then delete this comment. -->
-Bootstrap is a local, Node-only create operation: it requires no credentials, no Total Recall server, no ingestion and no provider request. Existing files and page symlinks are preserved, and a symlinked destination directory or a non-file page fails explicitly. A successful bootstrap does not claim indexing or runtime readiness — see [Documentation Generation](../workflows/documentation-generation.md) for what happens next.
+Bootstrap is a local, Node-only create operation: it requires no credentials, no Total Recall server, no ingestion and no provider request. Existing files and page symlinks are preserved, and a symlinked destination directory or a non-file page fails explicitly. A successful bootstrap does not claim indexing or runtime readiness — see [Documentation Generation](workflows/documentation-generation.md) for what happens next.
 
 ## Browse, search and inspect
 
@@ -80,36 +79,38 @@ total-recall openwiki status --json               # plugin and provider status
 
 ## Generate and refresh
 
-`generate` writes documentation for a registered repository or the current workspace, and `refresh` regenerates the generated pages of registered projects:
+`generate` starts a background Metaharness wiki job for one repository, and `refresh --apply` collects finished jobs and starts jobs for stale wikis:
 
 ```bash
-total-recall openwiki generate --repo <name> --json
+total-recall openwiki generate --repo <name> [--force] [--dry-run] [--node <node>] --json
 total-recall openwiki refresh                 # report only
-total-recall openwiki refresh --apply \
-  --concurrency 2 --budget-ms 540000 --json   # perform the refreshes
-total-recall openwiki auto-refresh --json
+total-recall openwiki refresh --apply --concurrency 2 --json
+total-recall openwiki refresh --diagnostics [--slot <local-minute>]
+total-recall openwiki auto-refresh --json     # same as refresh --apply
+total-recall openwiki exclude [<name|absolute path>...] [--remove] --json
+total-recall openwiki config [show|get <key>|set <key> <value>|reset] --json
 ```
 
-<!-- openwiki: broken internal link [../workflows/documentation-generation.md] file "../workflows/documentation-generation.md" does not exist. Fix the href or restore the target, then delete this comment. -->
-`refresh` is a report by default because regenerating a repository's documentation is a write to that repository; `--apply` performs it, and `--force` ignores the change heuristic. Failures are explicit rather than silent: an apply run refuses to start without a configured model or a stored provider key, and a run that lacks time for a full generation inside its `--budget-ms` window skips the remaining repositories instead of starting work the task runner would kill. See [Documentation Generation](../workflows/documentation-generation.md).
+- `generate` creates the wiki (`init`) when the repository has no `.md` page in `openwiki/` or when `--force` is given; otherwise it runs an `update` job. It returns the job id and log path, and fails if a job for that repository is still uncollected ([src/generate.mjs](../src/generate.mjs)).
+- `refresh` is a report by default; `--apply` first collects each finished job, then starts a job for every due project, up to `--concurrency` (default 2, minus jobs already running). `--force` ignores the staleness and retry-interval checks, but refresh never creates a wiki: a project without a finished wiki is reported as `no-wiki` and needs `generate` ([cli.mjs](../cli.mjs), [src/refresh.mjs](../src/refresh.mjs)).
+- The only configurable setting is `timeout_ms` (default 1800000, allowed 60000–5400000); there is no provider, model or key setting.
+
+See [Documentation Generation](workflows/documentation-generation.md) for the job lifecycle and acceptance checks.
 
 ## Ingest and schedule
 
 ```bash
 total-recall openwiki ingest <directory> --project --json
-total-recall openwiki watch --check-only --json
 total-recall openwiki schedule --task auto-refresh --node <name> --json
 ```
 
-`ingest` imports documentation through the existing memory CLI. Two scheduled tasks ship enabled: `watch` (upstream release check, `0 */4 * * *`) and `auto-refresh` (nightly documentation refresh, `20 1-5 * * *`), both placed on the selected node. Use `total-recall openwiki schedule --off` to disable them, and `openwiki exclude` to skip targets.
+`ingest` imports documentation through the existing memory CLI. One scheduled task ships in [plugin.json](../plugin.json): `auto-refresh` (`20 1-5 * * *`, `timeout_ms` 300000, placement `selected-node`). It stays idle until `schedule --node <name>` (or `--node self`) selects a node, and `schedule --off` clears the selection. The upstream-release `watch` task and subcommand were removed in 0.5.0. Use `openwiki exclude` to skip repositories.
 
 ## Next steps
 
 - Browse repositories and their page sets from the dashboard's Plugins folder — open **OpenWiki** to search workspace passages, read indexed Markdown pages and inspect links between them.
-- Customize the panel theme in the root `DESIGN.md`; the 16 owner blocks in `ui/chunks/` compose into pages and drawers.
-<!-- openwiki: broken internal link [../architecture/core-components.md] file "../architecture/core-components.md" does not exist. Fix the href or restore the target, then delete this comment. -->
-- Read [Core Components](../architecture/core-components.md) for how the CLI, generator, graph and UI fit together.
-<!-- openwiki: broken internal link [../workflows/documentation-generation.md] file "../workflows/documentation-generation.md" does not exist. Fix the href or restore the target, then delete this comment. -->
-- Read [Documentation Generation](../workflows/documentation-generation.md) for the generation and refresh pipeline.
+- Customize the panel theme in the root `DESIGN.md`; the 13 owner blocks in `ui/chunks/` compose into pages and drawers.
+- Read [Core Components](architecture/core-components.md) for how the CLI, job driver, graph and UI fit together.
+- Read [Documentation Generation](workflows/documentation-generation.md) for the generation and refresh pipeline.
 
 Treat source code and tests as the authority over any wiki page.
