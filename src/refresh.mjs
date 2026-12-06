@@ -315,6 +315,9 @@ export function isDue(project, { lockMs = DEFAULT_LOCK_MS, now = Date.now(), git
   }
   const job = readJson(path.join(project.root, 'openwiki', '.refresh-started.json'));
   if (job?.job && !job.collectedAt) return { due: false, running: true, job: job.job, reason: `job ${job.job} started ${job.startedAt} is not collected yet` };
+  const plan = readJson(path.join(project.root, 'openwiki', '.refresh-plan.json'));
+  const attempt = readJson(path.join(project.root, 'openwiki', '.refresh-attempt.json'));
+  const hasPendingBatch = plan?.version === 1 && Array.isArray(plan.batches) && plan.nextBatch < plan.batches.length;
   const state = staleness(project.root, { git });
   // Creating a wiki is the most expensive run there is, and a registered
   // repository may be someone else's code. Only an explicit `openwiki generate`
@@ -324,6 +327,11 @@ export function isDue(project, { lockMs = DEFAULT_LOCK_MS, now = Date.now(), git
     return { due: false, uninitialized: true, ...state, reason: NO_WIKI };
   }
   if (force) return { due: true, uninitialized: false, ...state };
+  // A successfully accepted batch should continue its immutable plan immediately.
+  // Failed batches still follow the normal retry interval below.
+  if (hasPendingBatch && attempt?.action === 'batch-refreshed') {
+    return { due: true, reason: `continue OpenWiki update batch ${plan.nextBatch + 1} of ${plan.batches.length}`, ...state };
+  }
   const last = lastAttemptStart(project.root, state.generatedAt);
   const retryAt = Number.isFinite(last) && now - last < lockMs ? new Date(last + lockMs).toISOString() : null;
   if (!state.stale) return { due: false, ...state };

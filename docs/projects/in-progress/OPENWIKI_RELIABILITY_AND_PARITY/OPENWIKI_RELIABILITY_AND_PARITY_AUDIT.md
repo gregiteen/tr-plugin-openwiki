@@ -46,3 +46,18 @@ An end-to-end source audit of `tr-plugin-openwiki` across generation/refresh, re
 ## 2026-11-30 refresh admission audit
 
 The scheduled owner starts and collects independent Metaharness jobs and already defers projects when its slots are occupied. The refresh request has a wall timeout but no token limit. The live incremental retry exceeded 1.7 million tokens within its first few minutes. Retain existing wiki content until acceptance.
+
+## 2026-12-06 update scope and resumability audit
+
+- Lesson-review evidence reports 35 recent Metaharness token-limit failures and a retry at 3,008,446 input / 14,440 output tokens. This evidence is task-provided and has not been independently reproduced against the live queue in this checkout.
+- `src/jobs.mjs` passes `UPDATE_JOB_MAX_TOKENS` (3,000,000) for every update route, and `breakerHeadroom` admits work using the same value. This per-job and fleet ceiling must remain enforced.
+- `buildJobPrompt` scopes an update to the whole source revision range and asks for a broad wiki correction. There is no page impact selection, persisted batch plan, or batch cursor. A repository-wide update can therefore consume the full job allowance and fail without making resumable progress.
+- The implementation needs to compute changed source paths from the last accepted source commit, select pages that cite those paths, dispatch page batches, and preserve the prior accepted marker until all batches finish. Missing impact evidence must use an explicit all-page batch plan rather than silently marking the wiki current.
+- No live update is being dispatched in this assignment per the operator's explicit instruction. Focused fixture coverage will exercise the owner collection path; live provider acceptance remains an operator decision.
+
+### Implementation and focused verification
+
+- `src/jobs.mjs` now plans from the last accepted source revision, maps changed files through page `repo://` evidence, batches at most four pages, and splits a failed token-limited batch for retry.
+- The committed `.refresh-plan.json` preserves target, batch order, and progress. Intermediate accepted batches commit their pages and cursor without advancing `.generation.json`; only final acceptance advances freshness.
+- `node --test test/jobs.test.mjs`: 21 passed, 0 failed. The routed fixture forced a token-limit failure, retried its split batches, reached `refreshed`, and verified the accepted target revision. This uses a local route stub and does not prove a live provider refresh.
+- A matching live OpenWiki follow-up (`mxbcjqmh-d90363d7`) was already queued but held for host capacity. It was not submitted, resumed, or canceled.

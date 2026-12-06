@@ -17,3 +17,9 @@
 - **REQ-5 (Propagation Credit Guard)**: `propagateUpdates` must stop processing remaining repositories if a provider returns a credit refusal (`402`).
 
 Bound incremental OpenWiki refresh jobs in Metaharness and keep failed outputs on record through the existing owner workflow.
+
+## 2026-12-06 update batching requirements
+
+- **REQ-6 (Scoped, Restartable Updates)**: Starting from the last accepted OpenWiki source revision, identify changed source paths and existing Markdown pages that cite those paths. Route affected pages in restartable batches. Persist the plan and progress so a failed or interrupted batch can be retried without losing accepted pages or advancing the accepted source revision. If impact evidence is unavailable, use an explicit all-page fallback plan, still divided into batches.
+- **REQ-7 (Fleet Budget Preservation)**: Every update batch must continue to request `UPDATE_JOB_MAX_TOKENS` (3,000,000); breaker headroom must count each admitted batch against that amount. Do not dispatch a batch when fleet admission has no room.
+- **REQ-8 (Acceptance Semantics)**: Only after every batch for a target source revision is accepted may OpenWiki mark that revision current. A failed or refused batch must preserve the last accepted revision and accepted pages.

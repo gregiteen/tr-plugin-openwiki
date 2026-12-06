@@ -14,12 +14,14 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
-import { effectiveIgnores, ensureDefaultIgnores, hasWiki, isGitRepo, staleness } from './refresh.mjs';
+import { effectiveIgnores, ensureDefaultIgnores, hasWiki, ignorePathspecs, isGitRepo, staleness } from './refresh.mjs';
 
 export const DEFAULT_JOB_TIMEOUT_MS = 30 * 60 * 1000;
 export const UPDATE_JOB_MAX_TOKENS = 3_000_000;
+export const UPDATE_BATCH_PAGE_LIMIT = 4;
+export const UPDATE_PLAN_FILE = '.refresh-plan.json';
 /** Files the plugin itself writes in openwiki/. A job never needs to change them, and the checks ignore them. */
-export const MARKER_FILES = Object.freeze(['.last-update.json', '.generation.json', '.refresh-started.json', '.refresh-attempt.json', '.run.json']);
+export const MARKER_FILES = Object.freeze(['.last-update.json', '.generation.json', '.refresh-started.json', '.refresh-attempt.json', '.refresh-plan.json', '.run.json']);
 
 const tr = (args, options = {}) => spawnSync('total-recall', args, { encoding: 'utf8', timeout: 120_000, ...options });
 const gitRun = (_command, args, options) => spawnSync('total-recall', ['git', ...args], options);
@@ -46,7 +48,7 @@ function parseJson(text) {
 }
 
 /** The instructions a wiki job receives. Kept to what the checks in collectJob enforce, plus the page conventions. */
-export function buildJobPrompt({ name, root, mode, generationCommit = null, head = '', ignores = [] }) {
+export function buildJobPrompt({ name, root, mode, generationCommit = null, head = '', ignores = [], batch = null, sourcePaths = [] }) {
   const scope = mode === 'init'
     ? [
       `Create the OpenWiki documentation for the repository "${name}" in openwiki/.`,
@@ -55,9 +57,12 @@ export function buildJobPrompt({ name, root, mode, generationCommit = null, head
     : [
       `Update the OpenWiki documentation of the repository "${name}" in openwiki/ so it matches the code at HEAD${head ? ` (${head})` : ''}.`,
       generationCommit
-        ? `The pages were last generated at commit ${generationCommit}. Start from \`git log --stat ${generationCommit}..HEAD\` and \`git diff ${generationCommit}..HEAD\`, then read the source each changed area depends on.`
-        : 'No generation commit is recorded. Compare every page with the current source.',
-      'Correct every statement the code no longer supports, document new behavior, and add a page under the existing structure when an area has none. Do not delete or rename existing pages; when a page\'s subject is gone, say so on that page.',
+        ? `The last fully accepted source revision is ${generationCommit}; the target source revision is ${head}. The changed source paths for this batch are: ${sourcePaths.join(', ') || '(none recorded)'}. Read only the listed source files relevant to the selected page; do not scan unrelated code.`
+        : `No accepted source revision is recorded. The target source revision is ${head}. Read the source paths relevant to this batch before editing pages.`,
+      batch?.pages?.length
+        ? `This is restartable batch ${batch.index + 1} of ${batch.total}. Only update these existing pages: ${batch.pages.join(', ')}. Do not edit any other OpenWiki page.`
+        : 'Compare the existing pages with the current source and update only pages whose cited source files changed.',
+      'Correct statements the code no longer supports and document new behavior in the selected pages. Do not delete or rename existing pages; when a page\'s subject is gone, say so on that page.',
     ];
   return [
     ...scope,
@@ -75,6 +80,59 @@ export function buildJobPrompt({ name, root, mode, generationCommit = null, head
   ].filter((line) => line !== '').join('\n');
 }
 
+function wikiPages(root) {
+  const pages = [];
+  const walk = (dir) => {
+    let entries;
+    try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch { return; }
+    for (const entry of entries) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (entry.isFile() && entry.name.endsWith('.md')) pages.push(path.relative(root, full).split(path.sep).join('/'));
+    }
+  };
+  walk(path.join(root, 'openwiki'));
+  return pages.sort();
+}
+
+function pageSourcePaths(root, page) {
+  let text;
+  try { text = fs.readFileSync(path.join(root, page), 'utf8'); } catch { return []; }
+  return [...new Set([...text.matchAll(/repo:\/\/([^\s"'#)\]]+)/g)].map((match) => match[1].replace(/^\/+/, '')))];
+}
+
+/** Build an immutable plan from the last accepted source revision to the captured target. */
+export function buildUpdatePlan(root, { baseCommit = null, targetCommit, git = gitRun, clock = Date.now } = {}) {
+  const ignores = effectiveIgnores(root);
+  let changedSources = [];
+  if (baseCommit && targetCommit) {
+    const diff = gitOut(git, root, ['diff', '--name-only', '-z', `${baseCommit}..${targetCommit}`, '--', '.', ':!openwiki', ...ignorePathspecs(ignores)]);
+    changedSources = [...new Set(diff.split('\0').map((file) => file.trim().replaceAll('\\', '/')).filter(Boolean))].sort();
+  }
+  const pages = wikiPages(root);
+  const pageSources = new Map(pages.map((page) => [page, pageSourcePaths(root, page)]));
+  let affected = pages.filter((page) => pageSources.get(page).some((source) => changedSources.some((changed) => source === changed || source.endsWith('/') && changed.startsWith(source))));
+  const fallback = affected.length === 0;
+  if (fallback) affected = pages;
+  const batches = [];
+  for (let offset = 0; offset < affected.length; offset += UPDATE_BATCH_PAGE_LIMIT) {
+    const batchPages = affected.slice(offset, offset + UPDATE_BATCH_PAGE_LIMIT);
+    const sources = [...new Set(batchPages.flatMap((page) => pageSources.get(page) || []).filter((source) => changedSources.some((changed) => source === changed || (source.endsWith('/') && changed.startsWith(source)))))].sort();
+    batches.push({ pages: batchPages, sourcePaths: sources.length ? sources : changedSources });
+  }
+  return {
+    version: 1,
+    createdAt: new Date(clock()).toISOString(),
+    baseCommit,
+    targetCommit,
+    changedSources,
+    affectedPages: affected,
+    fallback,
+    batches,
+    nextBatch: 0,
+  };
+}
+
 /** Start one background wiki job and record it in openwiki/.refresh-started.json. */
 export function startJob(project, { mode, timeoutMs = DEFAULT_JOB_TIMEOUT_MS, run = tr, git = gitRun, clock = Date.now } = {}) {
   if (!isGitRepo(project.root, { git })) return { ...project, action: 'skipped', reason: 'not a git repository' };
@@ -82,19 +140,49 @@ export function startJob(project, { mode, timeoutMs = DEFAULT_JOB_TIMEOUT_MS, ru
   if (!before.head) return { ...project, action: 'failed', reason: 'Cannot start a wiki job without a source commit' };
   const jobMode = mode || (hasWiki(project.root) ? 'update' : 'init');
   ensureDefaultIgnores(project.root);
-  const prompt = buildJobPrompt({ name: project.name, root: project.root, mode: jobMode, generationCommit: before.generationCommit, head: before.head, ignores: effectiveIgnores(project.root) });
+  let plan = null;
+  let batch = null;
+  if (jobMode === 'update') {
+    const planPath = path.join(project.root, 'openwiki', UPDATE_PLAN_FILE);
+    plan = readJson(planPath);
+    if (!plan || plan.version !== 1 || !Array.isArray(plan.batches) || plan.nextBatch >= plan.batches.length) {
+      plan = buildUpdatePlan(project.root, { baseCommit: before.generationCommit, targetCommit: before.head, git, clock });
+      if (!plan.batches.length) return { ...project, action: 'failed', reason: 'Cannot update OpenWiki because no Markdown pages are available to refresh' };
+      writeMarker(project.root, UPDATE_PLAN_FILE, plan);
+      // Make the plan durable before dispatch so a lost process can resume the same target and batch.
+      commitWiki(project.root, [], `Plan OpenWiki update batches (${plan.batches.length})`, { git });
+    }
+    batch = { ...plan.batches[plan.nextBatch], index: plan.nextBatch, total: plan.batches.length };
+    if (!batch.pages?.length) return { ...project, action: 'failed', reason: `OpenWiki update plan batch ${plan.nextBatch + 1} has no pages` };
+  }
+  const prompt = buildJobPrompt({
+    name: project.name, root: project.root, mode: jobMode,
+    generationCommit: jobMode === 'update' ? plan.baseCommit : before.generationCommit,
+    head: jobMode === 'update' ? plan.targetCommit : before.head,
+    ignores: effectiveIgnores(project.root), batch,
+    sourcePaths: batch?.sourcePaths || [],
+  });
   // Metaharness chooses the harness and the model; OpenWiki names neither
   // (rule metaharness-chooses-harness-and-model).
   const args = ['meta-harness', 'route', prompt, '--execute', '--background', '--cwd', project.root, '--timeout-ms', String(timeoutMs),
     ...(jobMode === 'update' ? ['--max-tokens', String(UPDATE_JOB_MAX_TOKENS)] : []), '--json'];
   const startedAt = new Date(clock()).toISOString();
+  const jobBase = jobMode === 'update' ? gitOut(git, project.root, ['rev-parse', 'HEAD']).trim() : before.head;
   const launched = run(args);
   const body = parseJson(launched.stdout);
   if (launched.status !== 0 || !body?.ok || !body.job) {
     const reason = body?.error || String(launched.stderr || launched.error?.message || `exit ${launched.status}`).trim();
     return { ...project, action: 'failed', reason: `Metaharness did not start the job: ${reason}`, mode: jobMode };
   }
-  const record = { startedAt, sourceCommit: before.head, mode: jobMode, job: body.job, log: body.log };
+  const record = {
+    startedAt,
+    sourceCommit: jobMode === 'update' ? plan.targetCommit : before.head,
+    jobBase,
+    mode: jobMode,
+    ...(batch ? { planTarget: plan.targetCommit, batchIndex: batch.index, batchPages: batch.pages, batchSourcePaths: batch.sourcePaths } : {}),
+    job: body.job,
+    log: body.log,
+  };
   writeMarker(project.root, '.refresh-started.json', record);
   return { ...project, action: 'dispatched', mode: jobMode, job: body.job, log: body.log };
 }
@@ -154,7 +242,7 @@ function gitOut(git, root, args) {
  * Check a finished job's commit against the rules, and bring the accepted pages
  * into the working tree. Returns { ok, files } or { ok:false, reason }.
  */
-export function acceptJobCommit(root, { commit, base, mode, git = gitRun }) {
+export function acceptJobCommit(root, { commit, base, mode, allowedPages = null, git = gitRun }) {
   const changes = gitOut(git, root, ['diff', '--name-status', '--no-renames', `${base}..${commit}`]).split('\n').filter(Boolean)
     .map((line) => { const [status, file] = line.split('\t'); return { status, file }; });
   if (!changes.length) return { ok: false, reason: 'the job changed no file' };
@@ -165,6 +253,11 @@ export function acceptJobCommit(root, { commit, base, mode, git = gitRun }) {
   if (mode === 'update' && deletedPages.length) return { ok: false, reason: `the job deleted pages: ${deletedPages.slice(0, 5).map((c) => c.file).join(', ')}` };
   const pages = relevant.filter(({ status, file }) => status !== 'D' && file.endsWith('.md'));
   if (!pages.length) return { ok: false, reason: 'the job changed no page' };
+  if (Array.isArray(allowedPages)) {
+    const allowed = new Set(allowedPages);
+    const unexpected = pages.filter(({ file }) => !allowed.has(file));
+    if (unexpected.length) return { ok: false, reason: `the job changed pages outside its batch: ${unexpected.slice(0, 5).map((page) => page.file).join(', ')}` };
+  }
   const bad = pages.filter(({ file }) => !hasFrontMatter(gitOut(git, root, ['show', `${commit}:${file}`])));
   if (bad.length) return { ok: false, reason: `pages without title and description front matter: ${bad.slice(0, 5).map((c) => c.file).join(', ')}` };
   if (mode === 'init' && !pages.some(({ file }) => file === 'openwiki/quickstart.md') && !fs.existsSync(path.join(root, 'openwiki', 'quickstart.md'))) {
@@ -172,7 +265,15 @@ export function acceptJobCommit(root, { commit, base, mode, git = gitRun }) {
   }
   const files = relevant.map(({ file }) => file);
   const dirty = gitOut(git, root, ['status', '--porcelain', '--', ...files]).split('\n').filter(Boolean);
-  if (dirty.length) return { ok: false, keep: true, reason: `the checkout has uncommitted edits to ${dirty.length} of the job's pages; commit them, then refresh again` };
+  const conflicting = dirty.filter((line) => {
+    const file = line.slice(3);
+    if (!files.includes(file)) return true;
+    const currentPath = path.join(root, file);
+    if (!fs.existsSync(currentPath)) return true;
+    try { return fs.readFileSync(currentPath, 'utf8') !== gitOut(git, root, ['show', `${commit}:${file}`]); }
+    catch { return true; }
+  });
+  if (conflicting.length) return { ok: false, keep: true, reason: `the checkout has uncommitted edits to ${conflicting.length} of the job's pages; commit them, then refresh again` };
   gitOut(git, root, ['restore', `--source=${commit}`, '--worktree', '--', ...files]);
   return { ok: true, files };
 }
@@ -197,6 +298,11 @@ export function commitWiki(root, files, message, { git = gitRun } = {}) {
 export function collectJob(project, { run = tr, git = gitRun, clock = Date.now, state = jobState } = {}) {
   const record = pendingJob(project.root);
   if (!record) return null;
+  const savedBatchMarkers = record.batchIndex === undefined ? null : {
+    plan: readJson(path.join(project.root, 'openwiki', UPDATE_PLAN_FILE)),
+    generation: readJson(path.join(project.root, 'openwiki', '.generation.json')),
+    lastUpdate: readJson(path.join(project.root, 'openwiki', '.last-update.json')),
+  };
   const status = state(record);
   if (status.state === 'running') return { ...project, action: 'running', job: record.job, mode: record.mode, reason: `job ${record.job} running since ${record.startedAt}` };
   const completedAt = new Date(clock()).toISOString();
@@ -231,7 +337,15 @@ export function collectJob(project, { run = tr, git = gitRun, clock = Date.now, 
     else { action = 'failed'; reason = `job ${record.job} finished without writing a page`; }
   } else {
     let accepted;
-    try { accepted = acceptJobCommit(project.root, { commit: result.commit, base: record.sourceCommit, mode: record.mode, git }); }
+    try {
+      accepted = acceptJobCommit(project.root, {
+        commit: result.commit,
+        base: record.jobBase || record.sourceCommit,
+        mode: record.mode,
+        allowedPages: Array.isArray(record.batchPages) ? record.batchPages : null,
+        git,
+      });
+    }
     catch (error) { accepted = { ok: false, keep: true, reason: error.message }; }
     if (accepted.ok) {
       action = record.mode === 'init' ? 'initialized' : 'refreshed';
@@ -241,7 +355,42 @@ export function collectJob(project, { run = tr, git = gitRun, clock = Date.now, 
       reason = `${accepted.reason}; the job's pages stay on branch ${result.branch || result.commit}`;
     }
   }
+
+  let plan = record.batchIndex === undefined ? null : readJson(path.join(project.root, 'openwiki', UPDATE_PLAN_FILE));
+  let splitPlan = false;
+  if (plan && action === 'refreshed') {
+    if (plan.targetCommit !== record.planTarget || plan.nextBatch !== record.batchIndex) {
+      action = 'failed';
+      reason = `update batch ${record.batchIndex + 1} no longer matches the saved plan; accepted pages were not marked current`;
+    } else {
+      plan.nextBatch += 1;
+      if (plan.nextBatch < plan.batches.length) {
+        action = 'batch-refreshed';
+        writeMarker(project.root, UPDATE_PLAN_FILE, plan);
+      } else {
+        fs.rmSync(path.join(project.root, 'openwiki', UPDATE_PLAN_FILE), { force: true });
+      }
+    }
+  } else if (plan && action === 'failed') {
+    const failedBatch = plan.batches[plan.nextBatch];
+    const limitFailure = /token|context.{0,20}(?:limit|length)|(?:limit|length).{0,20}(?:token|context)/i
+      .test(`${failureKind || ''} ${result.error || reason || ''}`);
+    if (limitFailure && failedBatch?.pages?.length > 1) {
+      const midpoint = Math.ceil(failedBatch.pages.length / 2);
+      const halves = [failedBatch.pages.slice(0, midpoint), failedBatch.pages.slice(midpoint)].map((pages) => {
+        const cited = [...new Set(pages.flatMap((page) => pageSourcePaths(project.root, page)))].filter((source) => plan.changedSources.includes(source)).sort();
+        return { pages, sourcePaths: cited.length ? cited : failedBatch.sourcePaths };
+      });
+      plan.batches.splice(plan.nextBatch, 1, ...halves);
+      writeMarker(project.root, UPDATE_PLAN_FILE, plan);
+      splitPlan = true;
+      reason += '; split into smaller restartable batches';
+    }
+  }
   const attempt = { startedAt: record.startedAt, completedAt, sourceCommit: record.sourceCommit, action, mode: record.mode, job: record.job, log: record.log, harness, model, branch: result.branch || null, commit: result.commit || null, reason, files };
+  if (record.batchIndex !== undefined) {
+    attempt.batch = { index: record.batchIndex, pages: record.batchPages, sourcePaths: record.batchSourcePaths || [] };
+  }
   writeMarker(project.root, '.refresh-attempt.json', attempt);
   writeMarker(project.root, '.refresh-started.json', { ...record, collectedAt: completedAt, ...(action === 'not-started' ? { notStarted: true } : {}) });
   const report = { ...project, action, reason, mode: record.mode, job: record.job, files: files.length };
@@ -249,26 +398,47 @@ export function collectJob(project, { run = tr, git = gitRun, clock = Date.now, 
     writeMarker(project.root, '.last-update.json', { updatedAt: completedAt, command: record.mode, gitHead: record.sourceCommit, harness, model, status: 'complete' });
     writeMarker(project.root, '.generation.json', { commit: record.sourceCommit, completedAt });
     fs.rmSync(path.join(project.root, 'openwiki', '.run.json'), { force: true });
-    if (result.branch) {
-      git('git', ['-C', project.root, 'branch', '-D', result.branch], { encoding: 'utf8' });
-      // A routed job may have pushed its branch; its pages are now on the default branch.
-      git('git', ['-C', project.root, 'push', 'origin', '--delete', result.branch], { encoding: 'utf8' });
-    }
     report.generationCommit = record.sourceCommit;
     report.generationTime = completedAt;
-    // Commit exactly the job's pages and the markers, so no checkout is left dirty
-    // and nothing else in it is swept into the commit.
-    try {
-      report.commit = commitWiki(project.root, files, `Refresh OpenWiki pages (${record.mode}, ${[harness, model].filter(Boolean).join(' ') || 'Metaharness'}, job ${record.job})`, { git });
-    } catch (error) {
-      report.commitError = error.message;
-      report.reason = `pages accepted but not committed: ${error.message}`;
-    }
+  } else if (action === 'batch-refreshed') {
+    writeMarker(project.root, '.last-update.json', { updatedAt: completedAt, command: 'update', gitHead: record.sourceCommit, harness, model, status: 'batch-complete', nextBatch: plan.nextBatch, totalBatches: plan.batches.length });
+    report.nextBatch = plan.nextBatch + 1;
+    report.totalBatches = plan.batches.length;
   } else {
     // A failed job whose branch holds nothing beyond its base leaves nothing to review.
     if (result.branch && !result.commit && !result.wip) git('git', ['-C', project.root, 'branch', '-d', result.branch], { encoding: 'utf8' });
     const prior = readJson(path.join(project.root, 'openwiki', '.generation.json'));
     if (prior?.commit) { report.generationCommit = prior.commit; report.generationTime = prior.completedAt; }
+  }
+  if (action === 'initialized' || action === 'refreshed' || action === 'batch-refreshed') {
+    // Commit exactly this batch's pages and plugin markers. Intermediate commits leave the
+    // accepted source revision unchanged; the final batch advances it.
+    try {
+      report.commit = commitWiki(project.root, files, `Refresh OpenWiki pages (${record.mode}, ${[harness, model].filter(Boolean).join(' ') || 'Metaharness'}, job ${record.job}${record.batchIndex === undefined ? '' : `, batch ${record.batchIndex + 1}`})`, { git });
+      if (result.branch) {
+        git('git', ['-C', project.root, 'branch', '-D', result.branch], { encoding: 'utf8' });
+        // A routed job may have pushed its branch; its pages are now on the default branch.
+        git('git', ['-C', project.root, 'push', 'origin', '--delete', result.branch], { encoding: 'utf8' });
+      }
+    } catch (error) {
+      report.commitError = error.message;
+      report.reason = `pages accepted but not committed: ${error.message}`;
+      if (savedBatchMarkers) {
+        action = 'failed';
+        report.action = action;
+        writeMarker(project.root, '.refresh-attempt.json', { ...attempt, action, reason: report.reason });
+        if (savedBatchMarkers.plan) writeMarker(project.root, UPDATE_PLAN_FILE, savedBatchMarkers.plan);
+        else fs.rmSync(path.join(project.root, 'openwiki', UPDATE_PLAN_FILE), { force: true });
+        if (savedBatchMarkers.generation) writeMarker(project.root, '.generation.json', savedBatchMarkers.generation);
+        else fs.rmSync(path.join(project.root, 'openwiki', '.generation.json'), { force: true });
+        if (savedBatchMarkers.lastUpdate) writeMarker(project.root, '.last-update.json', savedBatchMarkers.lastUpdate);
+        else fs.rmSync(path.join(project.root, 'openwiki', '.last-update.json'), { force: true });
+        if (savedBatchMarkers.generation?.commit) report.generationCommit = savedBatchMarkers.generation.commit;
+      }
+    }
+  } else if (splitPlan) {
+    try { report.commit = commitWiki(project.root, [], `Split oversized OpenWiki update batch ${record.batchIndex + 1}`, { git }); }
+    catch (error) { report.commitError = error.message; report.reason = `batch split recorded but not committed: ${error.message}`; }
   }
   return report;
 }
