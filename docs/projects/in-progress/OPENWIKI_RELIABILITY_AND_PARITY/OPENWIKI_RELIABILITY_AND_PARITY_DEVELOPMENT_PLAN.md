@@ -2,6 +2,12 @@
 
 **Project**: `OPENWIKI_RELIABILITY_AND_PARITY`
 
+## ORP-09 — December 5 nightly refresh admission and placement
+
+1. Confirm current selected-node placement and read existing jobs before opening new ones. Reconcile the ORP-08 time budget against the measured due scan and remaining scheduled window.
+2. Persist eligible deferrals and honor Metaharness admission without duplicate wiki jobs or repeated checks against a busy gate.
+3. Verify a scheduled refresh on the designated node produces one fresh wiki revision and reports remaining due work accurately.
+
 ## Phases
 1. **Phase 1 — Generation, Redaction & Propagation Guard**:
    - Export `redactSecret` and `CREDIT_REFUSAL` (or shared helper) and update `src/generate.mjs`, `cli.mjs`, and `src/upstream-watcher.mjs`.
@@ -15,3 +21,13 @@
    - Add targeted unit tests covering all new behaviors and regressions; run full `npm test` and CLI smoke checks.
 
 Verify the update request includes the token bound. Verify the existing owner collects failures and keeps the last accepted wiki. Monitor the live retry and report collection separately.
+
+## 2026-12-05 Addendum: ORP-08 execution plan
+
+1. Record audit, PRD, architecture, tracker (done in this pass, before source change).
+2. Change `gitRun` in `src/refresh.mjs` to call `git` directly. Keep the injectable `git` parameters.
+3. Add a regression test in `test/refresh.test.mjs` asserting that `isDue`/`staleness` route read probes through `git`, not `total-recall`.
+4. Time `isDue` on the same two repositories again. Expect well under 1 s each.
+5. Run the full suite (`npm test`) on the Mac mini in the background, read the real exit status.
+6. Run `openwiki refresh --json` (report-only) on the Mac mini and confirm it finishes under 300 s with no job dispatched.
+7. Commit and push are out of scope for this run (publication authority unavailable). Record the exact remaining release step in the tracker.

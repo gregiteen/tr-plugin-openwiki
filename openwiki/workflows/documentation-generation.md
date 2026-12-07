@@ -1,124 +1,46 @@
 ---
-type: workflow
-title: Documentation Generation
-description: Detailed workflow for generating and updating documentation in OpenWiki, including CLI commands and configuration.
-tags: [documentation, workflow, cli]
-sources:
-  - id: openwiki-source-6e6e0516c7e2cc93dd718b69
-    resource: repo://cli.mjs
-  - id: openwiki-source-6477109f661a55d3a81e9d89
-    resource: repo://src/generate.mjs
-  - id: openwiki-source-f4d77d09b7f63148d1a8942e
-    resource: repo://src/refresh.mjs
-generated: { by: "openwiki/0.7.3", at: "2026-11-09T21:19:30.784Z" }
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-18T07:35:56.312Z
+title: Documentation generation
+description: Start an on-demand OpenWiki job and collect its result in a registered checkout.
+type: guide
+tags: [documentation, generation, cli]
 ---
 
-# Documentation Generation
+# Documentation generation
 
-OpenWiki provides a comprehensive workflow for generating and updating documentation across repositories. This page details the CLI commands, configuration options, and underlying mechanisms for documentation generation.
+## Preview and start
 
-## CLI Commands
-
-The primary interface for documentation generation is through the `total-recall openwiki` CLI. Key subcommands include:
-
-### `generate`
-
-Targeted on-demand generation for a specific repository:
-```bash
-total-recall openwiki generate [--repo <name>] [--force] [--dry-run] [--node <node>] [--json]
+```sh
+total-recall openwiki generate [--repo <name-or-path>] [--force] [--dry-run] [--node <node>] [--json]
 ```
 
-- Uses the bundled generator (`vendor/openwiki.mjs`) or falls back to `npx openwiki`
-- Supports remote execution via mesh nodes
-- Writes output to `openwiki/` directory in target repository
+- With no `--repo`, the command selects the current working directory. `--repo` matches a registered project's name or absolute root. An excluded root is refused even when selected from its own checkout.
+- `--dry-run` reports the target and `openwiki/` output path without starting a job. Starting a job requires a Git repository with a source commit.
+- A repository with no top-level wiki Markdown starts an `init` job. An existing wiki starts an `update` job. `generate --force` requests `init`, including when the repository already has a wiki.
+- A job awaiting collection blocks a new `generate` job for the same root. A successful start returns the job ID, mode, and log path.
+- For a remote checkout, `--node <node>` sends the command through the [mesh integration](../integrations/mesh-vaults.md). The remote node resolves the target and starts the job.
 
-### `refresh`
+See the [CLI handler](../../cli.mjs), [target and mode selection](../../src/generate.mjs), and [job launcher](../../src/jobs.mjs).
 
-Fleet-wide refresh of stale documentation:
-```bash
-total-recall openwiki refresh [--repo <name>] [--apply] [--force] [--json]
+## Collect the result
+
+On the node holding the registered checkout, run:
+
+```sh
+total-recall openwiki refresh --repo <name-or-path> --json
+total-recall openwiki refresh --repo <name-or-path> --apply --json
 ```
 
-- Reports which projects' generated pages are stale
-- `--apply` performs actual regeneration (writes to `openwiki/` only)
-- Uses git history to determine staleness (commits since last generation)
+The first command reports the stored job. The apply command reads the job's log. It leaves running jobs in place and collects finished jobs before checking which repositories are due. When generating from an unregistered current workspace, the project must appear in the registry for `refresh` to select it for collection. The same collection path runs in [scheduled refresh](scheduled-refresh.md).
 
-### `auto-refresh`
+A successfully collected init reports `initialized`. A successfully collected update reports `refreshed`, including a successful update with no changes. Accepted changes and markers are committed in a dedicated wiki commit. The [job lifecycle reference](../architecture/wiki-jobs.md) covers validation, status markers, and failed collection. See the [refresh handler](../../cli.mjs) and [job collector](../../src/jobs.mjs).
 
-Automated daemon trigger for regeneration:
-```bash
-total-recall openwiki auto-refresh [--repo <name>] [--force] [--json]
+## Configure the job timeout
+
+```sh
+total-recall openwiki config show --json
+total-recall openwiki config get timeout_ms
+total-recall openwiki config set timeout_ms 1800000
+total-recall openwiki config reset
 ```
 
-- Equivalent to `refresh --apply` with optimized defaults
-- Designed for scheduled/cron execution
-
-## Generation Process
-
-The documentation generation workflow:
-
-1. **Project Selection**:
-   - Reads from project registry (`~/.agent/skills/total-recall/config/project-registry.json`)
-   - Can be filtered by `--repo` parameter
-
-2. **Staleness Check**:
-   - Compares git history (commits since last generation)
-   - Checks for incomplete/interrupted generations
-   - Respects minimum refresh interval (default: 6 hours)
-
-3. **Credential Resolution**:
-   - Requires API key for model provider (OpenRouter/Google)
-   - Resolved via `total-recall auth secret get`
-
-4. **Generator Execution**:
-   - Runs in `--init` mode for new projects
-   - Runs in `--update` mode for existing documentation
-   - Writes state to `.run.json`, `.last-update.json`
-
-5. **Result Verification**:
-   - Validates pages were actually rewritten
-   - Records generation metadata in `.generation.json`
-   - Handles partial/interrupted runs gracefully
-
-## Configuration
-
-Key configuration options (set via `total-recall openwiki config`):
-
-```bash
-total-recall openwiki config set provider openrouter  # or 'google'
-total-recall openwiki config set model deepseek/deepseek-chat
-total-recall openwiki config set timeout_ms 300000
-```
-
-## Implementation Details
-
-### Generator Resolution
-
-The system attempts to locate the generator in this order:
-1. Bundled plugin generator (`vendor/openwiki.mjs`)
-2. Local `node_modules/.bin/openwiki`
-3. System PATH
-4. npx cache
-5. Network fetch via `npx openwiki@version`
-
-### State Tracking
-
-- `.last-update.json`: Timestamp of last generation attempt
-- `.generation.json`: Commit hash and timestamp of successful generation
-- `.run.json`: Current generation state (phase, mode)
-- `.refresh-attempt.json`: Detailed logs of refresh operation
-
-### Error Handling
-
-- Failed generations preserve last known good state
-- Interrupted runs can be resumed
-- Detailed error diagnostics available in log files
-
-## Related Pages
-
-<!-- openwiki: broken internal link [../architecture/core-systems.md] file "../architecture/core-systems.md" does not exist. Fix the href or restore the target, then delete this comment. -->
-- [Core Systems](../architecture/core-systems.md)
-- [Quick Start](../quickstart.md)
+`timeout_ms` is the only configurable job setting. It defaults to `1800000` milliseconds and accepts `60000` to `5400000` inclusive. Reset restores the default and preserves excluded repositories. Metaharness selects the harness and model for each job. The old provider, model, and `max_tokens` settings and the refresh `--budget-ms` flag were removed with the bundled generator. See [src/config.mjs](../../src/config.mjs), [the CLI](../../cli.mjs), and [routing arguments](../../src/jobs.mjs).

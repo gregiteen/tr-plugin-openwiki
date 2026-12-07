@@ -1,7 +1,11 @@
 # OpenWiki Reliability, Quality & Parity — Project Tracker
 
 **Project**: `OPENWIKI_RELIABILITY_AND_PARITY`  
-**Status**: `completed`
+**Status**: `in progress`
+
+## ORP-09 — December 5 nightly refresh admission and placement
+
+- [ ] **ORP-09.** Reconcile placement and ORP-08 budget, resume due refreshes under normal admission, and verify one real wiki update with accurate deferral counts.
 
 | ID | Task | Status | Notes |
 | --- | --- | --- | --- |
@@ -30,3 +34,9 @@
 - `2026-11-30T18:42:46Z` | Codex | Full owner gate passed. The Mini stores the capped update code and the cancelled job's failure receipt. The last accepted wiki remains active.
 
 - 2026-12-01T21:02:11Z — Codex verified the owner dependency update to SSSS 0.14.8. The configured gate commands passed on the Mac mini. Project scaffold repair separately reported a current 0.14.8 receipt.
+
+| ORP-08 | Nightly `openwiki auto-refresh` exceeds 300 s task timeout: read-only probes spawn `total-recall git` (~1 s per call) | `in-progress` | Addendum in AUDIT/PRD/ARCHITECTURE/DEVELOPMENT_PLAN. Fix in `src/refresh.mjs`. |
+
+- 2026-12-05T01:00Z | Agent (Claude, Haiku 5.5) | Investigated delivered alert `plugin-task-macmini-mesh-ultrachat-app-openwiki-auto-refresh-2026-12-04T02-20`. Owner confirmed as `tr-plugin-openwiki` (linked from `~/.agent/skills/total-recall/plugins/openwiki`, clean on `main`). Root cause: `refresh.mjs` routes read-only git probes through `total-recall git`; `isDue` takes 3.1 to 5.3 s per repository; a report-only run exceeded 120 s. Audit, PRD, architecture and plan addenda recorded. Source change pending.
+- 2026-12-05T01:0xZ | Agent (Claude, Haiku 5.5) | ORP-08 source change in `src/refresh.mjs`: `gitRun` now runs plain `git` for read-only probes; writes in `src/jobs.mjs` keep `total-recall git`. Added `test/read-probes.test.mjs` (fake `total-recall` on PATH that fails loudly; staleness must still measure a real repository). Verification on the Mac mini: `npm test` 103/103 pass, 0 fail; `isDue` per repository 3.1 s to 0.86 s (tr-plugin-openwiki) and 5.3 s to 1.6 s (portfolio-site); read-only `openwiki refresh --json` now 11 s with `ok:true` and the same counts (80 registered, 48 due, 0 dispatched), against more than 120 s before. Not exercised: `--apply` dispatch path (would start Metaharness jobs and spend tokens, so not run from this fallback). Working tree is uncommitted on `main`. Remaining release steps: commit (`total-recall git commit`), push to origin/main, and bump the plugin version, which needs publication authority that this run does not hold. The live linked runtime already uses the working tree.
+- 2026-12-06T02:07:48Z — Codex updated the five project documents. Added ORP-09 using the December 5 Mini receipt and the cloud placement read. The plan retains ORP-08 and treats Metaharness admission as a dependency.

@@ -1,57 +1,31 @@
 ---
-type: integration
-title: Mesh Vaults Integration  
-description: Implements multi-vault discovery and mesh network integration for OpenWiki, enabling distributed knowledge sharing across local repositories and live peers.
-tags: [knowledge-sharing, vaults, mesh-networks]
-sources:
-  - id: openwiki-source-1cfb94e31884d0b7878011ae
-    resource: repo://src/mesh-vaults.mjs
-generated: { by: "openwiki/0.7.3", at: "2026-11-09T23:36:22.965Z" }
-verified:
-  - by: openwiki/0.7.3
-    at: 2026-11-13T04:00:54.129Z
+title: Mesh vaults integration
+description: OpenWiki discovers documentation in the workspace and registered vaults and can run supported commands on mesh peers.
+type: reference
+tags: [knowledge-sharing, vaults, mesh]
 ---
 
-# Mesh Vaults Integration
+# Mesh vaults integration
 
-The Mesh Vaults integration enables OpenWiki to operate across multiple vaults and peer devices by:
+## Local scopes
 
-1. Discovering **local vaults** - including the global vault and project-specific repositories
-2. Connecting to **live mesh peers** through the Total Recall Mesh plugin
-
-## Key Responsibilities
-
-- **Vault Discovery** ([repo://src/mesh-vaults.mjs#L14-L62]):  
-  Locates all active vaults on the current machine, including:
-  - Global memory vault (stored in `~/.agent/skills/total-recall/memory-vault`)
-  - Project-specific vaults (located in each project's `.agent/skills/total-recall/memory-vault`)
-  - OpenWiki directories within project repositories
-
-- **Mesh Network Integration** ([repo://src/mesh-vaults.mjs#L64-L91]):  
-  Dynamically queries the Total Recall Mesh plugin to discover live peers, with:
-  - Zero hardcoded hostnames or IP addresses
-  - Automatic peer discovery through the mesh plugin
-  - Timely status updates (6-second timeout)
-
-## Implementation Details
-
-The integration uses Node.js core modules (`fs`, `os`, `path`, `child_process`) for file system operations and command execution. It:
-
-1. Processes project registries to locate repositories ([repo://src/mesh-vaults.mjs#L41-L54])
-2. Executes the Total Recall CLI (`total-recall mesh status`) to obtain peer information ([repo://src/mesh-vaults.mjs#L66-L71])
-3. Normalizes mesh node data into a consistent format ([repo://src/mesh-vaults.mjs#L80-L88])
-
-## Related Components
-
-- [Core Components](../architecture/core-components.md): Provides fundamental infrastructure for vault and mesh operations
-- [Quickstart](../quickstart.md): Shows how to configure and use mesh vaults in practice
-
-```mermaid
-graph LR
-    GLOB[Global Vault] -->|Discovers| MESH[Mesh Network]
-    PROJ[Project Vaults] --> MESH
-    MESH -->|Shares| PEER1[Peer 1]
-    MESH -->|Shares| PEER2[Peer 2]
+```sh
+total-recall openwiki hubs --json
+total-recall openwiki hubs --all-vaults --json
+total-recall openwiki search "<terms>" --all-vaults --json
 ```
 
-This diagram illustrates how local vaults connect to peers through the mesh network.
+The default scope reads the current workspace's `openwiki/` directory. `--all-vaults` adds each registered repository's `openwiki/` and the `openwiki-hubs` and `openwiki-articles` directories under the global vault at `~/.agent/skills/total-recall/memory-vault`. Discovery records the existence of project memory vaults, then scans project wikis and the two global categories for hub files. It avoids scanning the workspace wiki a second time when the registry includes it. See [src/mesh-vaults.mjs](../../src/mesh-vaults.mjs).
+
+The `hubs` command scans top-level Markdown files. Search, graph, and lint scan nested directories too. Nested scans skip hidden directories and cap traversal at eight levels below the root, 256 directories, and 256 hubs per scan, with 512 KiB per file and 4 MiB total. See [src/mesh-vaults.mjs](../../src/mesh-vaults.mjs), [src/search.mjs](../../src/search.mjs), [src/graph.mjs](../../src/graph.mjs), and [src/lint.mjs](../../src/lint.mjs).
+
+## Remote commands
+
+```sh
+total-recall openwiki hubs --node <mesh-hostname> --all-vaults --json
+total-recall openwiki search "<terms>" --node <mesh-hostname> --limit 10 --json
+```
+
+`hubs`, `search`, `graph`, `lint`, and `generate` accept `--node`. Use `local` or `self` for local execution. The mesh helper discovers node metadata with `total-recall mesh status` and a 6-second timeout. It passes a shell-quoted OpenWiki command to `total-recall mesh exec` with a 25-second default timeout. It rejects a remote execution target that it recognizes as the local host. For `generate`, the remote command starts a background job, and later collection runs against the registered checkout on that node. See [src/mesh-vaults.mjs](../../src/mesh-vaults.mjs), [the CLI](../../cli.mjs), and [src/generate.mjs](../../src/generate.mjs).
+
+[Task evidence](../architecture/core-components.md) is workspace-scoped. The `context` command takes a task and optional `--json`, with no mesh or all-vaults flag. See [src/context-provider.mjs](../../src/context-provider.mjs) and [the CLI context handler](../../cli.mjs).

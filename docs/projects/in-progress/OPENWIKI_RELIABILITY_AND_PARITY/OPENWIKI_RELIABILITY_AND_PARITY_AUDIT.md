@@ -5,6 +5,10 @@
 **Audit Date**: 2026-11-13  
 **Baseline**: `npm test` passes 95/95 tests in 2.59s.
 
+## ORP-09 — December 5 nightly refresh admission and placement
+
+Mac mini receipt `plugin-tasks:5c49b6f3515142ff0b12` failed at its 05:20 Mountain slot. It identified 44 due repositories waiting, 16 internal Metaharness starts within 15 minutes against a limit of 15, and verification failures for existing OpenWiki jobs. The Mac mini task then appeared unplaced. The cloud inventory showed a declared refresh with an older failed receipt. These observations extend the ORP-08 scheduling investigation.
+
 ## 1. Executive Summary
 
 An end-to-end source audit of `tr-plugin-openwiki` across generation/refresh, retrieval/search/graph/lint, native UI panel, and upstream watcher/propagation identified concrete parity gaps, false-positive bugs, and cost/reliability risks.
@@ -46,3 +50,19 @@ An end-to-end source audit of `tr-plugin-openwiki` across generation/refresh, re
 ## 2026-11-30 refresh admission audit
 
 The scheduled owner starts and collects independent Metaharness jobs and already defers projects when its slots are occupied. The refresh request has a wall timeout but no token limit. The live incremental retry exceeded 1.7 million tokens within its first few minutes. Retain existing wiki content until acceptance.
+
+## 2026-12-05 Addendum: nightly auto-refresh timeout (alert `plugin-task-macmini-mesh-ultrachat-app-openwiki-auto-refresh-2026-12-04T02-20`)
+
+**Evidence (read-only, Mac mini, 2026-12-05T00:5xZ):**
+- Automation `plugin-tasks:5c49b6f3515142ff0b12` (`openwiki auto-refresh`, cron `20 1-5 * * *`, selected node `macmini.mesh.ultrachat.app`) has manifest `timeout_ms: 300000`. Its last recorded outcome is `failed`, exit 1, slot 2026-12-04T05:20.
+- `openwiki refresh --json` report-only run exceeded the 120 s tool timeout and finished in the background. It reported 80 registered, 48 due, 18 without a finished wiki, 5 excluded, 8 skipped, 1 current, and dispatched nothing.
+- Timing: `isDue` for `tr-plugin-openwiki` took 3.1 s. For `portfolio-site` it took 5.3 s. Both are pure reads.
+- A plain `git -C <repo> rev-parse HEAD` takes 0.024 s. The same call through `total-recall git rev-parse HEAD` takes about 1.0 s.
+
+**Root cause (source):** `src/refresh.mjs` defines `gitRun = spawnSync('total-recall', ['git', ...])`. Every read-only probe in `isGitRepo`, `staleness` and `isDue` (HEAD, last code change, commit count, and the `git log -p` patch for version-only commits) therefore starts the full Total Recall CLI. A due check costs about 3 to 5 s per repository. Across 48 due repositories the `--apply` pass spends roughly 3 to 4 minutes on due checks alone before it starts any job. Adding the per-job `startJob` re-check, `breakerHeadroom` (`meta-harness alerts check`, up to 120 s) and Metaharness route calls pushes the run past the declared 300 s task timeout. The task then fails with no job started.
+
+**Why it is not a Metaharness or budget failure:** the breaker and token budget were not tripped by the run. The failure is wall-clock time in the plugin's own read path.
+
+**Boundary:** `src/jobs.mjs` also defines `gitRun`, but its uses there are writes (`commit`, `branch -D`, `push --delete`, `restore`), and those keep going through `total-recall git` for identity and secret checks. Only the read-only probes in `refresh.mjs` are changed.
+
+**Finding status:** confirmed at source. Not yet fixed when this addendum was written.
