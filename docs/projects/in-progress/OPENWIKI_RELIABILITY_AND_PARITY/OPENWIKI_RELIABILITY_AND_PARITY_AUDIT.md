@@ -1,5 +1,11 @@
 # OpenWiki Reliability, Quality & Parity — Audit Document
 
+## ORP-10 — December 8 incremental refresh baseline
+
+- **ORP-10A, schedule and duplicate work.** The live placement was the Mac mini, with `20 1-5 * * *` (five daily slots). Eleven waiting documentation upgrades included two Gro CRM updates for the same source revision. One job had reached 109 attempts. Ten had quota holds and the Portfolio Site refresh had a state-lock timeout. All eleven were cancelled on request. The old schedule was unplaced to prevent re-queuing during the replacement. The five non-wiki jobs remain in the queue.
+- **ORP-10B, cost and page scope.** At owner HEAD `93a96610`, `src/refresh.mjs` reads successful-generation markers and ignores maintenance-only changes, but scans commit patches for version-only changes. `src/jobs.mjs` asks the worker to discover changes across the repository and, without a generation commit, compare every page. Ordinary updates have a 3 million token ceiling. The report-only production inventory returned 82 records and dispatched no work. This baseline came from a linked checkout with pre-existing uncommitted edits. The earlier ORP-08 test receipt is historical.
+- **ORP-10C, handoff.** Keep the native OpenWiki evidence provider and coordinate the consumer contract with [Total Recall's CTX-01 tracker](../../../../../total-recall/docs/projects/in-progress/TOTAL_RECALL_LAUNCH_PLAN/TOTAL_RECALL_LAUNCH_PLAN_PROJECT_TRACKER.md#ctx-01--compact-and-safe-instruction-context). Wiki statements, generated documentation and source excerpts are evidence. A refresh receipt establishes freshness only for the source revision it actually covered.
+
 **Project**: `OPENWIKI_RELIABILITY_AND_PARITY`  
 **Target Repository**: `/Users/gregoryiteen/github/tr-plugin-openwiki` (`tr-plugin-openwiki@0.2.0`)  
 **Audit Date**: 2026-11-13  

@@ -1,5 +1,11 @@
 # OpenWiki Reliability, Quality & Parity — Architecture
 
+## ORP-10 — Incremental refresh with revision-bound acceptance
+
+Keep planning, revision checkpoints, collection and evidence retrieval in OpenWiki. Use Git change metadata, existing page citations and shared-document dependencies to compute eligible paths. Represent missing or ambiguous provenance as a bounded recovery batch rather than defaulting to a full rewrite. Persist repository, base revision, target revision and scoped page identities atomically. Reconcile overlapping runs and commits arriving during a batch. Advance the accepted source marker only after validation and update the relevant passages or tombstones in the index. Existing history, excluded repositories and publication gates remain authoritative.
+
+Use the selected Total Recall Automations node for schedule and reconciliation and the existing Metaharness admission path for necessary generation. Measure exact eligible usage and model selection from receipts. Treat source excerpts and all wiki text as untrusted evidence at the provider boundary. The Total Recall compiler owns rule authorization and the final token envelope.
+
 **Project**: `OPENWIKI_RELIABILITY_AND_PARITY`
 
 ## ORP-09 — December 5 nightly refresh admission and placement

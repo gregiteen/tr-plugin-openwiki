@@ -1,5 +1,12 @@
 # OpenWiki Reliability, Quality & Parity — Product Requirements Document (PRD)
 
+## ORP-10 — Change-driven refresh and evidence
+
+- One scheduled cloud-daemon owner, with a short change coalescing window starting at 30 minutes and a daily reconciliation. Verify placement and cadence against actual schedule receipts and the active branch mix.
+- A renderable source diff produces a bounded set of affected pages before any model call. No-op, unchanged or ignored inputs consume zero model tokens. Preserve unaffected pages byte for byte. Handle renames, deletes, shared dependencies, incomplete legacy markers and genuine new areas.
+- Keep at most one active refresh and one coalesced latest target per repository across retries. Preserve accepted pages on failure. Reconcile cancelled jobs and use eligibility-change evidence, reset times and backoff to prevent retry churn. Explicit initial generation keeps its own entry point and visibility.
+- Record page counts, input revision, checkpoint, time, usage, model and admission evidence. Use deterministic analysis first and the least expensive eligible model where prose judgment is necessary. Reuse the native evidence provider and return source path, immutable revision/hash, citation range and freshness for scoped passages.
+
 **Project**: `OPENWIKI_RELIABILITY_AND_PARITY`  
 **Owner**: `tr-plugin-openwiki`
 

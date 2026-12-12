@@ -1,5 +1,13 @@
 # OpenWiki Reliability, Quality & Parity — Project Tracker
 
+## ORP-10 — Incremental refresh and evidence
+
+- [x] Verify the live schedule and cancel the 11 superseded OpenWiki refreshes. Pause the old schedule while the replacement is prepared.
+- [ ] Record baseline planner work, tokens, job attempts, affected pages and freshness with source revisions.
+- [ ] Implement and verify change detection, one coalesced target, scoped pages, resumable checkpoints, zero-model no-ops and index invalidation.
+- [ ] Verify the conservative model and budget policy in one real bounded refresh and prove single cloud scheduler placement with a genuine reconciliation receipt.
+- [ ] Pass owner gates and review, land, publish, propagate and verify the release. Remove only landed, job-owned temporary branches and worktrees after inspecting status.
+
 **Project**: `OPENWIKI_RELIABILITY_AND_PARITY`  
 **Status**: `in progress`
 
@@ -40,3 +48,9 @@
 - 2026-12-05T01:00Z | Agent (Claude, Haiku 5.5) | Investigated delivered alert `plugin-task-macmini-mesh-ultrachat-app-openwiki-auto-refresh-2026-12-04T02-20`. Owner confirmed as `tr-plugin-openwiki` (linked from `~/.agent/skills/total-recall/plugins/openwiki`, clean on `main`). Root cause: `refresh.mjs` routes read-only git probes through `total-recall git`; `isDue` takes 3.1 to 5.3 s per repository; a report-only run exceeded 120 s. Audit, PRD, architecture and plan addenda recorded. Source change pending.
 - 2026-12-05T01:0xZ | Agent (Claude, Haiku 5.5) | ORP-08 source change in `src/refresh.mjs`: `gitRun` now runs plain `git` for read-only probes; writes in `src/jobs.mjs` keep `total-recall git`. Added `test/read-probes.test.mjs` (fake `total-recall` on PATH that fails loudly; staleness must still measure a real repository). Verification on the Mac mini: `npm test` 103/103 pass, 0 fail; `isDue` per repository 3.1 s to 0.86 s (tr-plugin-openwiki) and 5.3 s to 1.6 s (portfolio-site); read-only `openwiki refresh --json` now 11 s with `ok:true` and the same counts (80 registered, 48 due, 0 dispatched), against more than 120 s before. Not exercised: `--apply` dispatch path (would start Metaharness jobs and spend tokens, so not run from this fallback). Working tree is uncommitted on `main`. Remaining release steps: commit (`total-recall git commit`), push to origin/main, and bump the plugin version, which needs publication authority that this run does not hold. The live linked runtime already uses the working tree.
 - 2026-12-06T02:07:48Z — Codex updated the five project documents. Added ORP-09 using the December 5 Mini receipt and the cloud placement read. The plan retains ORP-08 and treats Metaharness admission as a dependency.
+
+## Action Log
+
+- 2026-12-08T20:01:57Z — Codex. Cancelled the 11 queued OpenWiki refreshes through Metaharness and verified five unrelated jobs remain. Paused the prior Mac mini schedule (`20 1-5 * * *`) through OpenWiki and verified that it is unplaced. Captured the report-only 82-record inventory and revised all five owner docs under ORP-10. No replacement job has started at this point.
+
+- 2026-12-08T20:15Z — Codex verified cancellation of two replacement OpenWiki consolidation attempts (`mxf4qim0-d14513c8` and `mxf4tunf-17c572a0`) and submitted ORP-10 via Project Manager as `mxf4vxqv-986c9aed`. Raised the waiting parent to mission priority. The first worker consumed zero input and output tokens. DSH failed to import a native gate from a removed worktree; the supported installer reports a missing bridge. The parent remains quota-held and the old schedule is still paused. The owner worktree inventory shows no linked checkout for this job.

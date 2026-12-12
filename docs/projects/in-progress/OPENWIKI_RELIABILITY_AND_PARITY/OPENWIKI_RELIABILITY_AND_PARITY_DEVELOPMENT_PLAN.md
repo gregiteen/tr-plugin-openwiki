@@ -1,5 +1,12 @@
 # OpenWiki Reliability, Quality & Parity — Development Plan
 
+## ORP-10 — Delivery sequence
+
+1. Reconcile the cancelled queue receipts and any OpenWiki markers. Measure plan and scan cost on unchanged, ignored, small-diff and backlog repositories. Compare against the ORP-10 audit and ORP-08 baseline.
+2. Ship scoped diff planning, page-map and checkpoint behavior with acceptance checks for two commits in a window, shared dependencies, rename/delete, missing markers, partial failures and concurrent collection. Verify zero calls on unchanged inputs and byte-identical unaffected pages.
+3. Configure one cloud-daemon schedule with bounded admission and measured per-batch caps. Model calls use the least expensive eligible approved route with a strict token bound. Clear admission holds only when their underlying evidence changes.
+4. Re-run the same benchmark on the candidate; verify one genuine accepted refresh, one no-op, restart/resume, live schedule and evidence retrieval. Run owner gates and independent review on the exact revision. Publish the plugin and update bundle pins where applicable, verify propagation and node receipts, then clean up only landed job branches and worktrees. Record every stage in the tracker.
+
 **Project**: `OPENWIKI_RELIABILITY_AND_PARITY`
 
 ## ORP-09 — December 5 nightly refresh admission and placement

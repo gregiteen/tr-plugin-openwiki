@@ -70,15 +70,16 @@ test('the prompt carries the mode, the commit range and the page rules', () => {
   assert.match(init, /openwiki\/quickstart\.md/);
 });
 
-test('starting a job hands it to Metaharness route, naming no harness or model, and records it', t => {
+test('starting a job hands it to Metaharness orchestrate, naming no harness or model, and records it', t => {
   const p = repo(t);
   let argv = null;
   const run = (args) => { argv = args; return { status: 0, stdout: JSON.stringify({ ok: true, background: true, job: 'job-9', log: '/tmp/job-9.log' }) }; };
   const result = startJob(p, { timeoutMs: 1800000, run, git, clock: () => Date.parse('2026-11-29T01:20:00Z') });
   assert.equal(result.action, 'dispatched');
-  assert.deepEqual(argv.slice(0, 2), ['meta-harness', 'route']);
+  assert.deepEqual(argv.slice(0, 2), ['meta-harness', 'orchestrate']);
   assert.match(argv[2], /Update the OpenWiki documentation/);
   assert.deepEqual(argv.slice(3), ['--execute', '--background', '--cwd', p.root, '--timeout-ms', '1800000', '--max-tokens', '3000000', '--json']);
+  for (const refused of ['route', 'dispatch', 'coordinate', 'resume', 'fork']) assert.equal(argv.includes(refused), false, 'a refused direct arm is never submitted');
   for (const pinned of ['--agent', '--model']) assert.equal(argv.includes(pinned), false, 'Metaharness chooses the harness and model');
   assert.deepEqual(readMarker(p, '.refresh-started.json'), { startedAt: '2026-11-29T01:20:00.000Z', sourceCommit: p.head, mode: 'update', job: 'job-9', log: '/tmp/job-9.log' });
   assert.ok(fs.readFileSync(path.join(p.root, '.openwikiignore'), 'utf8').includes('package-lock.json'), 'the ignore block is written before the job starts');
@@ -267,4 +268,23 @@ test('a route result is collected: refused attempts are not started, and the har
   assert.equal(readMarker(q, '.last-update.json').harness, 'agy');
   assert.equal(readMarker(q, '.refresh-attempt.json').model, 'chosen-by-metaharness');
   assert.match(sh(q.root, 'log', '-1', '--format=%s'), /\(update, agy chosen-by-metaharness, job job-1\)/);
+});
+
+test('an orchestrate result is collected from its subtask, and the harness Metaharness chose is recorded', t => {
+  const p = repo(t);
+  const { branch, commit } = jobBranch(p, (root) => fs.writeFileSync(path.join(root, 'openwiki', 'architecture.md'), page('Architecture', 'Orchestrated.')));
+  // The shape `meta-harness orchestrate` writes: the wiki work is the first subtask, so the commit,
+  // branch and harness are nested there, not at the top level.
+  record(p, t, { result: { ok: true, mode: 'orchestrate', executed: true, job: 'job-1', title: 'Refresh the wiki',
+    subtasks: [{ id: 't1', title: 'Refresh the wiki', ok: true, branch, commit, author: 'codex', attempts: [{ harness: 'codex', ok: true }] }] } });
+  const done = collectJob(p, { git, clock: () => Date.parse('2026-12-04T02:00:00Z') });
+  assert.equal(done.action, 'refreshed');
+  assert.equal(done.files, 1);
+  assert.match(fs.readFileSync(path.join(p.root, 'openwiki', 'architecture.md'), 'utf8'), /Orchestrated\./);
+  const attempt = readMarker(p, '.refresh-attempt.json');
+  assert.equal(attempt.harness, 'codex', 'the harness comes from the orchestration subtask');
+  assert.equal(attempt.branch, branch);
+  assert.equal(attempt.commit, commit);
+  assert.equal(pendingJob(p.root), null, 'the job is collected');
+  assert.equal(git('git', ['-C', p.root, 'rev-parse', '--verify', branch]).status, 128, 'the landed branch is deleted');
 });
