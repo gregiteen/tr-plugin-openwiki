@@ -213,3 +213,51 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 - [x] `test/no-model-setting.test.mjs` fails if any shipped file (src, cli, manifest, README, quickstart, skill, UI chunks, capability) mentions ai-models, `openwiki/wiki` or `config set model`
 - [x] 0.5.4 in plugin.json, package.json, package-lock.json and the skill
 - 2026-12-04T04:25Z — Claude (Opus 5.5), Mac mini. Direct fix on Greg's approval after three failed orchestrations; full suite on the Mac mini, then push and node installs.
+
+
+## Consolidated Open Tasks (Merged 2026-12-13)
+
+> Merged from archived sibling folders in `docs/projects/archived/consolidated-2026-12-13/` to enforce one active project per repository without losing open tasks.
+
+### From `OPENWIKI_CARD` (1 open)
+- [ ] Verify remaining [installed owner CLI](../OPENWIKI_RADICAL_UTILITY/OPENWIKI_RADICAL_UTILITY_PROJECT_TRACKER.md#capability-and-cli-gate) acceptance.
+
+### From `OPENWIKI_FORK_AND_BUNDLE` (5 open)
+- [ ] `openwiki/scripts/bundle.mjs` is untracked and the fork's `package.json` and `src/ingestion/code-mode.ts` are modified, with HEAD still at upstream `aa2eaec`. `vendor/openwiki.mjs` cannot be rebuilt from anything committed. Commit it when Greg says, then rebuild and compare.
+- [ ] PRD 2.2 success criteria are unticked. Verify each against real output.
+- [ ] Prove a refresh makes no network or `npx` call for the generator, rather than asserting it.
+- [ ] Close A-001/A-002: verify reproducible fork build and headless artifact help/generation; exit 0 with Ink stderr is a failure.
+- [ ] Keep A-001 committed-fork provenance, generation/readback and installed/fleet gates open; fork/global/core writes are outside authorization.
+
+### From `OPENWIKI_RADICAL_UTILITY` (19 open)
+- [ ] KR 1.1: `openwiki query <question>` does not exist. Only `search` shipped.
+- [ ] KR 1.5: `openwiki lint --fix` does not exist.
+- [ ] KR 1.2: `openwiki generate --focus` does not exist.
+- [ ] Inspect the 9-screen card live in the host at phone and desktop widths. Tests alone back the current claim.
+- [ ] Reconcile `src/mesh-vaults.mjs` and the 9 screens with the Architecture, which still describes 6.
+- [ ] **OW-A1:** Fix test dependence on a preexisting global vault; prove local CLI and task evidence in a clean installed brain, with missing and unreadable scopes.
+- [ ] **OW-A2/3:** Prove native generator and explicit ingest/readback. Link the matching [bundle](../OPENWIKI_FORK_AND_BUNDLE/OPENWIKI_FORK_AND_BUNDLE_PROJECT_TRACKER.md) and [watcher](../OPENWIKI_UPSTREAM_WATCHER/OPENWIKI_UPSTREAM_WATCHER_PROJECT_TRACKER.md) evidence; a working reduced brick is separate.
+- [ ] Preserve the card project and verify its controls only after the corresponding CLI workflow passes.
+- [ ] **OW-A4:** Replace positional token input with verified Auth-only stdin setup, no ambient status fallback, and redacted CLI/settings failure handling.
+- [ ] Complete the Total Recall repository refresh and verify the generated pages and completion marker.
+- [ ] Replace ambient HOME dependence with disposable present/absent vault and registry tests.
+- [ ] Run isolated scoped owner suite on the Mini; record exact fixes, counts and exits.
+- [ ] Installed-host and canonical-memory gates: shared CLI currently fails in eager Auth configuration import; no cross-owner or credential mutation authorized.
+- [ ] Implement native task-context provider and matching CLI declaration.
+- [ ] Verify relevant source vicinity, freshness/provenance, containment and bounded composition.
+- [ ] Record focused and owner test results; preserve earlier close-out obligations.
+- [ ] Repair A-004 manifest parity for implemented search/graph/generate/token/lint operations (TC-R5).
+- [ ] Verify A-005 relevance and incomplete generation diagnostics (TC-R6).
+- [ ] Verify nested page coverage, body-only evidence and repository source provenance (TC-R7).
+
+### From `OPENWIKI_RELIABILITY_AND_PARITY` (8 open)
+- [ ] Record baseline planner work, tokens, job attempts, affected pages and freshness with source revisions.
+- [ ] Implement and verify change detection, one coalesced target, scoped pages, resumable checkpoints, zero-model no-ops and index invalidation.
+- [ ] Verify the conservative model and budget policy in one real bounded refresh and prove single cloud scheduler placement with a genuine reconciliation receipt.
+- [ ] Pass owner gates and review, land, publish, propagate and verify the release. Remove only landed, job-owned temporary branches and worktrees after inspecting status.
+- [ ] **ORP-09.** Reconcile placement and ORP-08 budget, resume due refreshes under normal admission, and verify one real wiki update with accurate deferral counts.
+- [ ] Verify the request budget in the owner suite and installation.
+- [ ] Verify live collection for the Total Recall wiki retry.
+- [ ] Verify a later bounded incremental run is accepted and the wiki is current.
+
+| 2026-12-14T04:51:58.779Z | Antigravity | Thoughtfully merged 33 open task(s) from archived sibling project folders into OPENWIKI_UPSTREAM_WATCHER | Verified zero open tasks lost during one-project-per-repo consolidation |
