@@ -146,7 +146,7 @@ test('radical-utility: daemon scheduled auto-refresh task and subcommand are con
   // Verify scheduled task
   const task = manifest.tasks?.find((t) => t.command === 'auto-refresh');
   assert.ok(task, 'Manifest declares auto-refresh task');
-  assert.equal(task.schedule, '20 1-5 * * *', 'Runs overnight; each repository is attempted at most once a night');
+  assert.equal(task.schedule, '0 4 * * 0', 'Preserves the weekly FinOps schedule on Sunday at 04:00');
   assert.equal(task.placement, 'selected-node', 'Runs only on the node selected with openwiki schedule');
   assert.equal(task.timeout_ms, 300000, 'The run only collects and starts wiki jobs; the jobs themselves run in Metaharness');
   assert.equal(manifest.tasks.some((t) => t.command === 'watch'), false, 'The release watcher went with the bundled generator');
