@@ -261,3 +261,6 @@ Live provider and planning outcomes remain unverified. This checkout repair does
 - [ ] Verify a later bounded incremental run is accepted and the wiki is current.
 
 | 2026-12-14T04:51:58.779Z | Antigravity | Thoughtfully merged 33 open task(s) from archived sibling project folders into OPENWIKI_UPSTREAM_WATCHER | Verified zero open tasks lost during one-project-per-repo consolidation |
+| 2026-12-16T03:51:17.690Z | ChatGPT | Align owner release identity for Core SSSS 0.16.0 dependency cohort | Package, lock, plugin and skill metadata aligned at 0.5.8; refreshed Core scaffold from owner | 103/104; schedule assertion stale after FinOps weekly change; release pending; no standalone plugin publication or deployment. |
+| 2026-12-16T03:55:14.411Z | ChatGPT | Correct stale FinOps scheduling documentation and test expectation | Preserved configured Sunday 04:00 schedule; aligned task description and test | 104/104 isolated tests passed; Core scaffold refreshed from owner |
+| 2026-12-16T04:48:16.054Z | ChatGPT | Verify SSSS 0.17.0 release candidate | 104/104 tests passed; owner metadata 0.5.8; scheduler description fixture matches actual weekly schedule | Isolated suite, zero failures; commit and publication pending. |
