@@ -6,14 +6,13 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setOpenWikiConfigValue } from '../src/config.mjs';
 
-// OpenWiki keeps no model setting: Metaharness chooses the harness and model for
-// every wiki job. Nothing it ships may tell a reader to set a model or an
-// ai-models profile. Project history under docs/projects and generated wiki
-// pages under openwiki/ are records, not instructions, and are not checked.
+// OpenWiki delegates inference to the owning plugins: Metaharness for full
+// initial generation and `ai-models infer` for incremental diff-refreshes.
+// OpenWiki keeps no API key, provider URL, or hardcoded model ID.
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const stale = [/ai-models/i, /openwiki\/wiki\b/, /config set model/i, /ai-models validate/i,
+const stale = [/openwiki\/wiki\b/, /config set model/i, /ai-models validate/i,
   /harness and model its jobs use/i];
-const allowed = /keeps no ai-models profile|no ai-models profile/i;
+const allowed = /keeps no ai-models profile|no ai-models profile|ai-models infer|openwiki\/refresh/i;
 
 function shipped() {
   const files = ['cli.mjs', 'plugin.json', 'package.json', 'README.md', 'docs/QUICKSTART.md', 'skills/openwiki/SKILL.md'];

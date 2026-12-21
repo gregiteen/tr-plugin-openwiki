@@ -1,5 +1,14 @@
 # OPENWIKI_UPSTREAM_WATCHER — Architecture Specification
 
+## Direct `ai-models` diff-refresh design (2026-12-20)
+
+Scheduled `auto-refresh` (weekly Sundays at 04:00, `0 4 * * 0`) only updates existing stale wikis — it skips up-to-date repos, excluded repos, and repos without an initial wiki. Today it dispatches a full Metaharness coding-agent job per stale repo, which blocks whenever Metaharness is paused and is heavier than needed for incremental doc updates.
+
+Target design:
+- **Incremental refreshes via `ai-models`:** compute the non-automated git diff since the wiki's generation marker, pass only that diff plus the affected `openwiki/` markdown pages to an `ai-models` profile, validate front matter (`title`/`description`) and `openwiki/`-only scope, commit, and re-index. Works even when Metaharness is paused, with lower cost and latency.
+- **Full harness reserved for bootstrapping:** use `meta-harness` only for initial full-repo wiki generation (`generate --repo <name>` when no wiki exists yet).
+- **Schedule wording alignment:** manifest, CLI, README, and skill now consistently describe `auto-refresh` as **weekly (Sundays at 04:00)** matching `0 4 * * 0`.
+
 ## Repository planner completion
 
 The owner bundle applies worker middleware at build time. Discovery keeps the existing filesystem permissions. After exploration, the planner must use `submit_plan`, and page workers can draft and submit through existing tools. Refresh mode validates plans against the initial factual pages and replans any incompatible interrupted queue through the native checkpoint lifecycle.

@@ -1,5 +1,13 @@
 # OPENWIKI_UPSTREAM_WATCHER — Development Plan
 
+## Direct `ai-models` diff-refresh & schedule alignment (2026-12-20)
+
+- [x] Align stale `"nightly"` wording across `plugin.json`, `cli.mjs`, `README.md`, and `skills/openwiki/SKILL.md` with the actual weekly schedule (`0 4 * * 0`, Sundays at 04:00).
+- [x] Confirmed `timeout_ms` budget mismatch (`anti-patterns-107e6595`) is **already resolved in `0.5.9`**: `refresh` / `auto-refresh` now dispatch asynchronously via `meta-harness orchestrate --execute --background --timeout-ms <config.timeout_ms>` with concurrency slots (`cli.mjs:122–160`), no `task timeout_ms - 60s` gate.
+- [x] Implemented direct `ai-models infer` diff-refresh runner (`src/ai-models-refresh.mjs`, `cli.mjs` `--engine ai-models|meta-harness`, `test/ai-models-refresh.test.mjs`, updated `test/no-model-setting.test.mjs`): reads non-automated git diff + existing `openwiki/*.md` pages, calls `total-recall ai-models infer` (`openwiki/refresh` profile, `toolFree: true`), validates strict `openwiki/*.md` paths & YAML front matter, and updates `.generation.json` / `.last-update.json`. All **108/108** tests pass.
+- [x] Fixed remaining `"nightly"` string in `src/refresh.mjs`.
+- [ ] Re-verify `openwiki: auto-refresh` on `cloud.mesh.ultrachat.app` after configuring the `openwiki/refresh` profile on Cloud and deploying the updated `ai-models` + `openwiki` checkouts.
+
 ## Repository planner completion
 
 Build the completion middleware from the maintained source with the owner bundler. Run the package gate and verify that the configured model replaces the interrupted overscoped queue, refreshes existing pages, and records success on the selected node.

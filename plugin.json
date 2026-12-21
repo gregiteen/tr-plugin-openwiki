@@ -385,7 +385,7 @@
       },
       {
         "name": "auto-refresh",
-        "description": "Nightly run: collect finished wiki jobs and start new ones for stale wikis across registered repositories",
+        "description": "Weekly run (Sundays at 04:00): collect finished wiki jobs and start new ones for stale wikis across registered repositories",
         "timeout_ms": 300000,
         "effect": "write",
         "output": "json",
@@ -444,7 +444,7 @@
       },
       {
         "name": "schedule",
-        "description": "Show or choose the node for the nightly wiki refresh",
+        "description": "Show or choose the node for the weekly wiki refresh",
         "effect": "write",
         "output": "json",
         "args": [
